@@ -4,6 +4,22 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogItem, ChatMessage } from "@/lib/devis";
 import { buildFamillesStats, famillesToText } from "@/lib/familles";
 
+type SpeechRecognitionLike = {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult:
+    | ((event: {
+        resultIndex: number;
+        results: ArrayLike<ArrayLike<{ transcript: string }>>;
+      }) => void)
+    | null;
+  onerror: ((event: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+
 export default function Chat({ catalog }: { catalog: CatalogItem[] }) {
   const catalogText = useMemo(
     () =>
@@ -23,7 +39,18 @@ export default function Chat({ catalog }: { catalog: CatalogItem[] }) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [voiceSupported, setVoiceSupported] = useState(false);
+  const [listening, setListening] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const recRef = useRef<SpeechRecognitionLike | null>(null);
+
+  useEffect(() => {
+    setVoiceSupported(
+      typeof window !== "undefined" &&
+        ("SpeechRecognition" in window || "webkitSpeechRecognition" in window),
+    );
+    return () => recRef.current?.stop();
+  }, []);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -57,6 +84,47 @@ export default function Chat({ catalog }: { catalog: CatalogItem[] }) {
     }
   }
 
+  function toggleMic() {
+    if (listening) {
+      recRef.current?.stop();
+      return;
+    }
+    const w = window as unknown as {
+      SpeechRecognition?: new () => SpeechRecognitionLike;
+      webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+    };
+    const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+    if (!Ctor) {
+      setError("La reconnaissance vocale n'est pas disponible dans ce navigateur — utilisez Safari ou Chrome.");
+      return;
+    }
+    const rec = new Ctor();
+    rec.lang = "fr-FR";
+    rec.interimResults = true;
+    rec.continuous = false;
+    const base = input.trim() ? input.trimEnd() + " " : "";
+    rec.onresult = (event) => {
+      let text = "";
+      for (let i = 0; i < event.results.length; i++) {
+        text += event.results[i][0].transcript;
+      }
+      setInput(base + text);
+    };
+    rec.onerror = (event) => {
+      setListening(false);
+      setError(
+        event.error === "not-allowed"
+          ? "Micro refusé — autorisez le microphone pour http://localhost:3000 dans les réglages du navigateur."
+          : `Erreur micro : ${event.error ?? "inconnue"}`,
+      );
+    };
+    rec.onend = () => setListening(false);
+    recRef.current = rec;
+    setError(null);
+    setListening(true);
+    rec.start();
+  }
+
   return (
     <div className="panel chat">
       <div className="chat-messages">
@@ -81,6 +149,22 @@ export default function Chat({ catalog }: { catalog: CatalogItem[] }) {
             }
           }}
         />
+        {voiceSupported && (
+          <button
+            className="ghost"
+            onClick={toggleMic}
+            disabled={busy}
+            title={listening ? "Arrêter la dictée" : "Décrire le chantier à la voix"}
+            style={{
+              fontSize: 18,
+              lineHeight: 1,
+              padding: "0 12px",
+              ...(listening ? { background: "var(--accent)", color: "white" } : {}),
+            }}
+          >
+            {listening ? "⏹" : "🎤"}
+          </button>
+        )}
         <button className="primary" onClick={send} disabled={busy || !input.trim()}>
           Envoyer
         </button>
