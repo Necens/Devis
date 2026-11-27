@@ -149,34 +149,61 @@ export default function QuoteEditor({ devis, catalog, onChange, onSave }: Props)
       </div>
 
       <div className="print-area">
-        <div
-          className="print-only"
-          style={{ display: "flex", justifyContent: "space-between", gap: 24, marginBottom: 8 }}
-        >
-          <div>
-            <div style={{ fontWeight: 700, fontSize: 18 }}>{COMPANY.nom}</div>
-            {COMPANY.activites.map((a) => (
-              <div key={a} style={{ fontSize: 12 }}>
+        <div className="print-only">
+          <div className="devis-activities">
+            {COMPANY.activites.map((a, i) => (
+              <div key={a} className={i === 0 ? "act-first" : undefined}>
                 {a}
               </div>
             ))}
-            <div style={{ marginTop: 8, fontSize: 12 }}>
-              Contact : {COMPANY.contact}
-              <br />
-              Email : {COMPANY.email}
-              <br />
-              Tél : {COMPANY.tel}
-              <br />
-              Corresp. : {COMPANY.adresse}
+          </div>
+          <div className="devis-head-cols">
+            <div>
+              <div className="devis-contact-box">
+                <div className="row">
+                  <span className="lbl">Contact:</span>
+                  <span className="val">{COMPANY.contact}</span>
+                </div>
+                <div className="row">
+                  <span className="lbl">Email:</span>
+                  <span className="val">{COMPANY.email}</span>
+                </div>
+                <div className="row">
+                  <span className="lbl">Tel:</span>
+                  <span className="val">{COMPANY.tel}</span>
+                </div>
+                <div className="row">
+                  <span className="lbl">Corresp.</span>
+                  <span className="val">{COMPANY.adresse.split(",")[0]}</span>
+                </div>
+                <div className="row">
+                  <span className="lbl"></span>
+                  <span className="val">{COMPANY.adresse.split(",")[1]?.trim()}</span>
+                </div>
+              </div>
+              <div className="devis-client-box">
+                <div className="row">
+                  <span className="lbl">Client:</span>
+                  <span className="val">{devis.client}</span>
+                </div>
+              </div>
+            </div>
+            <div>
+              <div className="devis-num-box">DEVIS N° {devis.numero}</div>
+              <div className="devis-date-box">
+                <span>Date:</span>
+                <span>{new Date(`${devis.date}T00:00:00`).toLocaleDateString("fr-FR")}</span>
+              </div>
             </div>
           </div>
-          <div style={{ fontSize: 13, textAlign: "right" }}>
-            <div style={{ fontWeight: 700, marginBottom: 8 }}>DEVIS N° {devis.numero}</div>
-            <div>Date : {devis.date}</div>
-            <div>Client : {devis.client}</div>
-            {devis.adresse && <div>{devis.adresse}</div>}
-            {devis.complement && <div>{devis.complement}</div>}
-            <div style={{ marginTop: 8 }}>{FOOTER.validite}</div>
+          <div className="devis-chantier">
+            {devis.adresse}
+            {devis.complement ? (
+              <>
+                <br />
+                {devis.complement}
+              </>
+            ) : null}
           </div>
         </div>
 
@@ -311,18 +338,17 @@ export default function QuoteEditor({ devis, catalog, onChange, onSave }: Props)
           </table>
         </div>
 
-        <div className="print-only" style={{ marginTop: 16, fontSize: 11 }}>
-          <p style={{ fontWeight: 700, margin: "8px 0 2px" }}>GARANTIES DE PAIEMENT :</p>
-          <p style={{ margin: "0 0 8px" }}>{FOOTER.garantiesPaiement}</p>
-          <p style={{ fontWeight: 700, margin: "8px 0 2px" }}>CONDITIONS DE PAIEMENT :</p>
-          <p style={{ margin: "0 0 8px" }}>{FOOTER.conditionsPaiement}</p>
-          <p style={{ fontWeight: 700, margin: "8px 0 2px" }}>GARANTIE ASSURANCE :</p>
-          <p style={{ margin: "0 0 8px" }}>{FOOTER.garantieAssurance}</p>
-          <p style={{ fontWeight: 700, margin: "8px 0 2px" }}>T.V.A A TAUX REDUIT :</p>
-          <p style={{ margin: "0 0 8px" }}>{FOOTER.tvaReduite}</p>
-          <p style={{ textAlign: "right", margin: "24px 8px 0", fontWeight: 600 }}>
-            {COMPANY.contact}
-          </p>
+        <div className="print-only devis-footer">
+          <p className="prix-valeurs">{FOOTER.validite}</p>
+          <p className="fb-title">GARANTIES DE PAIEMENT :</p>
+          <p className="fb-text">{FOOTER.garantiesPaiement}</p>
+          <p className="fb-title">CONDITIONS DE PAIEMENT :</p>
+          <p className="fb-text">{FOOTER.conditionsPaiement}</p>
+          <p className="fb-title">GARANTIE ASSURANCE :</p>
+          <p className="fb-text">{FOOTER.garantieAssurance}</p>
+          <p className="fb-title">T.V.A A TAUX REDUIT :</p>
+          <p className="fb-text">{FOOTER.tvaReduite}</p>
+          <p className="devis-signature">{COMPANY.contact}</p>
         </div>
       </div>
 

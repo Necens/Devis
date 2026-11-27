@@ -1,80 +1,360 @@
 import { ARTICLES, COMPANY, FOOTER, articleSubtotal, devisTotals, type CatalogItem, type Devis } from "./devis";
 
-async function saveWorkbook(aoa: unknown[][], widths: number[], filename: string, sheetName: string) {
-  const XLSX = await import("xlsx");
-  const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws["!cols"] = widths.map((w) => ({ wch: w }));
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, sheetName);
-  XLSX.writeFile(wb, filename);
+type Border = { style: string; color?: { rgb: string } };
+type StyleSpec = {
+  font?: { name?: string; sz?: number; bold?: boolean; italic?: boolean; underline?: boolean; color?: { rgb: string } };
+  alignment?: { horizontal?: string; vertical?: string; wrapText?: boolean };
+  border?: Partial<Record<"left" | "right" | "top" | "bottom", Border>>;
+  numFmt?: string;
+};
+type CellSpec = { v: unknown; s?: StyleSpec };
+
+const THIN: Border = { style: "thin", color: { rgb: "FF000000" } };
+const MED: Border = { style: "medium", color: { rgb: "FF000000" } };
+const GRIS = "FF808080";
+const MONEY = "#,##0.00";
+
+type XlsxModule = typeof import("xlsx");
+
+async function loadXlsxStyled(): Promise<XlsxModule> {
+  const mod = (await import("xlsx-js-style")) as unknown as {
+    utils?: XlsxModule["utils"];
+    default?: XlsxModule;
+  };
+  if (mod.utils) return mod as unknown as XlsxModule;
+  if (mod.default) return mod.default;
+  throw new Error("Module xlsx-js-style indisponible");
+}
+
+type SheetSpec = {
+  rows: Array<Array<CellSpec | null>>;
+  merges: Array<{ s: { r: number; c: number }; e: { r: number; c: number } }>;
+  rowHeights: Array<{ hpt?: number }>;
+  widths: number[];
+};
+
+function buildWorksheet(XLSX: XlsxModule, spec: SheetSpec): Record<string, unknown> {
+  const { rows, merges, rowHeights, widths } = spec;
+  const ws: Record<string, unknown> = {
+    "!ref": XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length - 1, c: widths.length - 1 } }),
+  };
+  for (let r = 0; r < rows.length; r++) {
+    for (let c = 0; c < widths.length; c++) {
+      const cellSpec = rows[r][c];
+      if (!cellSpec) continue;
+      const cell: Record<string, unknown> = {
+        v: cellSpec.v,
+        t: typeof cellSpec.v === "number" ? "n" : cellSpec.v instanceof Date ? "d" : "s",
+      };
+      if (cellSpec.s?.numFmt) cell.z = cellSpec.s.numFmt;
+      const { numFmt: _numFmt, ...style } = cellSpec.s ?? {};
+      if (Object.keys(style).length > 0) cell.s = style;
+      ws[XLSX.utils.encode_cell({ r, c })] = cell;
+    }
+  }
+  ws["!cols"] = widths.map((wch) => ({ wch }));
+  ws["!rows"] = rowHeights;
+  ws["!merges"] = merges;
+  ws["!margins"] = { left: 0, right: 0, top: 0.2, bottom: 0.75, header: 0.31, footer: 0.2 };
+  return ws;
+}
+
+async function writeWithPageSetup(
+  wb: import("xlsx").WorkBook,
+  pageSetup: string,
+  definedNames: string,
+): Promise<ArrayBuffer> {
+  const XLSX = await loadXlsxStyled();
+  const buf = XLSX.write(wb, { bookType: "xlsx", type: "array" }) as ArrayBuffer;
+  const JSZip = (await import("jszip")).default;
+  const zip = await JSZip.loadAsync(buf);
+  const sheetFile = zip.file("xl/worksheets/sheet1.xml");
+  if (sheetFile) {
+    let xml = await sheetFile.async("string");
+    if (!xml.includes("<pageSetup")) {
+      xml = xml.replace("</worksheet>", `<pageSetup ${pageSetup}/></worksheet>`);
+    }
+    zip.file("xl/worksheets/sheet1.xml", xml);
+  }
+  const wbFile = zip.file("xl/workbook.xml");
+  if (wbFile && definedNames) {
+    let xml = await wbFile.async("string");
+    if (!xml.includes("<definedNames")) {
+      if (xml.includes("<calcPr")) xml = xml.replace(/<calcPr/, `${definedNames}<calcPr`);
+      else xml = xml.replace("</workbook>", `${definedNames}</workbook>`);
+    }
+    zip.file("xl/workbook.xml", xml);
+  }
+  return zip.generateAsync({ type: "arraybuffer", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+
+function downloadBuffer(buf: ArrayBuffer, filename: string) {
+  const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
 export async function exportDevisToExcel(devis: Devis): Promise<void> {
-  const totals = devisTotals(devis);
-  const aoa: unknown[][] = [];
+  const buf = await buildDevisXlsx(devis);
+  downloadBuffer(buf, `Devis${devis.numero}${devis.client ? `-${devis.client.replace(/[^\p{L}\p{N}]+/gu, "-")}` : ""}.xlsx`);
+}
 
-  aoa.push([COMPANY.nom]);
-  for (const a of COMPANY.activites) aoa.push([a]);
-  aoa.push([]);
-  aoa.push([`Contact : ${COMPANY.contact}`]);
-  aoa.push([`Email : ${COMPANY.email}`]);
-  aoa.push([`Tél : ${COMPANY.tel}`]);
-  aoa.push([`Corresp. : ${COMPANY.adresse}`]);
-  aoa.push([]);
-  aoa.push([`DEVIS N° ${devis.numero}`]);
-  aoa.push([`Date : ${devis.date}`]);
-  aoa.push([`Client : ${devis.client}`]);
-  if (devis.adresse) aoa.push([devis.adresse]);
-  if (devis.complement) aoa.push([devis.complement]);
-  aoa.push([FOOTER.validite]);
-  aoa.push([]);
-  aoa.push(["Art", "Désignation", "U", "Qté", "P.U. HT", "Montant"]);
+export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
+  const XLSX = await loadXlsxStyled();
+
+  const rows: Array<Array<CellSpec | null>> = [];
+  const merges: SheetSpec["merges"] = [];
+  const rowHeights: SheetSpec["rowHeights"] = [];
+
+  function newRow(cells: Array<[col: number, v: unknown, s?: StyleSpec]>, hpt?: number): number {
+    const r = rows.length;
+    const arr: Array<CellSpec | null> = new Array(7).fill(null);
+    for (const [col, v, s] of cells) arr[col] = { v, s };
+    rows.push(arr);
+    rowHeights.push(hpt ? { hpt } : {});
+    return r;
+  }
+  function empty(n = 1, hpt?: number) {
+    for (let i = 0; i < n; i++) newRow([], hpt);
+  }
+  function merge(r1: number, c1: number, r2: number, c2: number) {
+    merges.push({ s: { r: r1, c: c1 }, e: { r: r2, c: c2 } });
+  }
+
+  const vin = (sz: number, bold = false) => ({ font: { name: "Vinci Sans", sz, bold } });
+  const arial = (sz: number, bold = false) => ({ font: { name: "Arial", sz, bold } });
+  const arialLabel = { font: { name: "Arial", sz: 10, bold: true, underline: true } };
+  const frameRow = (edges: { l?: boolean; r?: boolean; t?: boolean; b?: boolean }) => {
+    const cells: Array<[col: number, v: unknown, s?: StyleSpec]> = [];
+    if (edges.l) cells.push([0, "", { border: { left: MED, top: edges.t ? MED : undefined, bottom: edges.b ? MED : undefined } }]);
+    if (edges.r) cells.push([6, "", { border: { right: MED, top: edges.t ? MED : undefined, bottom: edges.b ? MED : undefined } }]);
+    return newRow(cells);
+  };
+  const B = (o: Partial<Record<"left" | "right" | "top" | "bottom", Border>>): StyleSpec["border"] => o;
+
+  empty(7);
+
+  newRow(
+    [[0, COMPANY.activites[0], { font: { name: "Times New Roman", sz: 14, italic: true, color: { rgb: GRIS } }, alignment: { vertical: "center" } }]],
+    18,
+  );
+  for (let i = 1; i < COMPANY.activites.length; i++) {
+    newRow(
+      [[0, COMPANY.activites[i], { font: { name: "Times New Roman", sz: 14, bold: true, italic: true }, alignment: { vertical: "center" } }]],
+      18,
+    );
+  }
+  empty(1, 14);
+
+  const correspParts = COMPANY.adresse.split(",").map((p) => p.trim());
+
+  newRow([
+    [0, "", { border: { left: MED, top: MED } }],
+    [1, "", { border: { right: MED, top: MED } }],
+    [3, `DEVIS N° ${devis.numero}`, { ...arial(10, true), alignment: { horizontal: "center", vertical: "center" }, border: { left: MED, top: MED } }],
+    [4, "", { border: { top: MED } }],
+    [5, "", { border: { top: MED } }],
+    [6, "", { border: { right: MED, top: MED } }],
+  ]);
+  const contactRows: Array<[string, string]> = [
+    ["Contact:", COMPANY.contact],
+    ["Email:", COMPANY.email],
+    ["Tel:", COMPANY.tel],
+    ["Corresp.", correspParts[0] ?? ""],
+  ];
+  for (const [label, value] of contactRows) {
+    newRow([
+      [0, label, { ...arialLabel, alignment: { horizontal: "center" }, border: { left: MED } }],
+      [1, value, { ...arial(10, true), alignment: { horizontal: "center" }, border: { right: MED } }],
+      [3, "", { border: { left: MED } }],
+      [6, "", { border: { right: MED } }],
+    ]);
+  }
+  const rBox1Bot = rows.length;
+  newRow([
+    [0, "", { border: { left: MED, bottom: MED } }],
+    [1, correspParts[1] ?? "", { ...arial(10, true), alignment: { horizontal: "center" }, border: { right: MED, bottom: MED } }],
+    [3, "", { border: { left: MED, bottom: MED } }],
+    [4, "", { border: { bottom: MED } }],
+    [5, "", { border: { bottom: MED } }],
+    [6, "", { border: { right: MED, bottom: MED } }],
+  ]);
+  merge(8 + 6, 3, rBox1Bot, 6);
+
+  empty(1, 20.25);
+
+  const rC1 = rows.length;
+  newRow([
+    [0, "", { border: { left: MED, top: MED } }],
+    [1, "", { border: { right: MED, top: MED } }],
+    [3, "Date:", { ...arial(10, true), alignment: { horizontal: "center", vertical: "center" }, border: { left: MED, top: MED } }],
+    [4, new Date(`${devis.date}T00:00:00`), { ...arial(10, true), alignment: { horizontal: "center", vertical: "center" }, numFmt: "dd/mm/yyyy", border: { top: MED } }],
+    [5, "", { border: { top: MED } }],
+    [6, "", { border: { right: MED, top: MED } }],
+  ]);
+  newRow([
+    [0, "Client:", { ...arialLabel, alignment: { horizontal: "center" }, border: { left: MED } }],
+    [1, devis.client, { ...arial(10), border: { right: MED } }],
+    [3, "", { border: { left: MED } }],
+    [6, "", { border: { right: MED } }],
+  ]);
+  for (let i = 0; i < 3; i++) {
+    newRow([
+      [0, "", { border: { left: MED } }],
+      [1, "", { border: { right: MED } }],
+      [3, "", { border: { left: MED } }],
+      [6, "", { border: { right: MED } }],
+    ], 13.75);
+  }
+  const rC2Bot = rows.length;
+  newRow([
+    [0, "", { border: { left: MED, bottom: MED } }],
+    [1, "", { border: { right: MED, bottom: MED } }],
+    [3, "", { border: { left: MED, bottom: MED } }],
+    [4, "", { border: { bottom: MED } }],
+    [5, "", { border: { bottom: MED } }],
+    [6, "", { border: { right: MED, bottom: MED } }],
+  ]);
+  merge(rC1, 3, rC2Bot, 3);
+  merge(rC1, 4, rC2Bot, 6);
+
+  empty(1, 16);
+
+  const adresseLines = [devis.adresse, devis.complement].filter(Boolean);
+  adresseLines.forEach((line) => {
+    const r = newRow([[1, line, { ...vin(14, true), alignment: { horizontal: "center", vertical: "center" } }]], 18);
+    merge(r, 1, r, 5);
+  });
+  empty(1, 24);
+
+  const rHead1 = rows.length;
+  const headMid = { ...vin(16, true), alignment: { horizontal: "center", vertical: "center" } };
+  newRow([
+    [0, "Art", { ...headMid, border: { left: MED, right: THIN, top: MED } }],
+    [1, "Désignation", { ...headMid, border: { left: THIN, right: THIN, top: MED } }],
+    [3, "U", { ...headMid, border: { left: THIN, right: THIN, top: MED } }],
+    [4, "Qté", { ...headMid, border: { left: THIN, right: THIN, top: MED } }],
+    [5, "P.U.", { ...headMid, border: { left: THIN, right: THIN, top: MED } }],
+    [6, "Montant", { ...headMid, border: { left: THIN, right: MED, top: MED } }],
+  ], 14);
+  const rHead2 = rows.length;
+  newRow([
+    [0, "", { border: { left: MED, right: THIN, top: THIN } }],
+    [1, "", { border: { top: THIN } }],
+    [2, "", { border: { left: THIN, top: THIN } }],
+    [3, "", { border: { left: THIN, right: THIN, top: THIN } }],
+    [4, "", { border: { left: THIN, right: THIN, top: THIN } }],
+    [5, "", { border: { left: THIN, right: THIN, top: THIN } }],
+    [6, "", { border: { left: THIN, right: MED, top: THIN } }],
+  ], 14);
+  merge(rHead1, 0, rHead2, 0);
+  merge(rHead1, 1, rHead2, 2);
+  merge(rHead1, 3, rHead2, 3);
+  merge(rHead1, 4, rHead2, 4);
+  merge(rHead1, 5, rHead2, 5);
+  merge(rHead1, 6, rHead2, 6);
+
+  empty(1, 16);
+
+  const tableBorders = (col: number): StyleSpec["border"] => {
+    if (col === 0) return { left: MED, right: THIN, top: THIN };
+    if (col === 1) return { left: THIN, top: THIN };
+    if (col === 2) return { right: THIN, top: THIN };
+    if (col === 6) return { right: MED, top: THIN };
+    return { left: THIN, right: THIN, top: THIN };
+  };
 
   for (const a of ARTICLES) {
     const lines = devis.lines.filter((l) => l.article === a.n);
     if (lines.length === 0) continue;
-    aoa.push([`${a.n} — ${a.nom}`]);
-    for (const l of lines) {
-      aoa.push([l.localisation, l.designation, l.unit, l.qty, l.pu, l.qty * l.pu]);
-    }
-    aoa.push([`Sous-total ${a.nom}`, "", "", "", "", articleSubtotal(devis.lines, a.n)]);
+    const rTitle = newRow([
+      [0, String(a.n), { ...vin(12, true), alignment: { horizontal: "center" }, ...{ border: tableBorders(0) } }],
+      [1, a.nom, { ...vin(12, true), alignment: { horizontal: "center" }, numFmt: "@", border: { left: THIN, right: THIN, top: THIN, bottom: THIN } }],
+      [3, "", { border: { left: THIN, right: THIN, top: THIN, bottom: THIN } }],
+      [4, "", { border: { left: THIN, right: THIN, top: THIN, bottom: THIN } }],
+      [5, "", { border: { left: THIN, right: THIN, top: THIN, bottom: THIN } }],
+      [6, articleSubtotal(devis.lines, a.n), { ...vin(16, true), alignment: { horizontal: "right" }, numFmt: MONEY, border: { left: THIN, right: MED, top: THIN, bottom: THIN } }],
+    ], 21);
+    merge(rTitle, 1, rTitle, 2);
+    empty(1, 16);
+
+    lines.forEach((l, i) => {
+      const last = i === lines.length - 1;
+      const b = (col: number): StyleSpec["border"] => {
+        const base = tableBorders(col);
+        return last ? { ...base, bottom: MED } : base;
+      };
+      const r = newRow([
+        [0, l.localisation, { ...vin(12, true), alignment: { horizontal: "center", vertical: "center", wrapText: true }, border: b(0) }],
+        [1, l.designation, { ...vin(14), alignment: { horizontal: "left", vertical: "center", wrapText: true }, border: b(1) }],
+        [2, "", { ...vin(14), border: b(2) }],
+        [3, l.unit, { ...vin(14), alignment: { horizontal: "center", vertical: "center" }, border: b(3) }],
+        [4, l.qty, { ...vin(14), alignment: { horizontal: "right", vertical: "center" }, border: b(4) }],
+        [5, l.pu, { ...vin(14), alignment: { vertical: "center" }, numFmt: MONEY, border: b(5) }],
+        [6, l.qty * l.pu, { ...vin(14), alignment: { vertical: "center" }, numFmt: MONEY, border: b(6) }],
+      ]);
+      merge(r, 1, r, 2);
+    });
+    empty(1, 16);
   }
 
-  aoa.push([]);
-  aoa.push(["", "", "", "", "Total HT", totals.ht]);
-  if (devis.remisePct > 0) {
-    aoa.push(["", "", "", "", `Remise ${devis.remisePct} %`, -totals.remise]);
-  }
-  aoa.push(["", "", "", "", `TVA ${devis.tvaRate} %`, totals.tva]);
-  aoa.push(["", "", "", "", "Total TTC", totals.ttc]);
+  frameRow({ l: true, r: true, t: true });
+  const totals = devisTotals(devis);
+  const totalRow = (label: string, value: number) => {
+    const r = newRow([
+      [0, "", { border: { left: MED } }],
+      [1, label, { ...vin(16, true), alignment: { horizontal: "center" } }],
+      [2, "", {}],
+      [6, value, { ...vin(16, true), alignment: { horizontal: "right" }, numFmt: MONEY, border: { right: MED } }],
+    ]);
+    merge(r, 1, r, 2);
+  };
+  totalRow("TOTAL EN € H.T.", totals.ht);
+  if (devis.remisePct > 0) totalRow(`Remise ${devis.remisePct} %`, -totals.remise);
+  totalRow(`TVA ${String(devis.tvaRate).replace(".", ",")} %`, totals.tva);
+  totalRow("TOTAL EN € T.T.C.", totals.ttc);
+  newRow([
+    [0, " ", { border: { left: MED, bottom: MED } }],
+    [1, "", { border: { bottom: MED } }],
+    [6, "", { border: { right: MED, bottom: MED } }],
+  ]);
 
-  if (devis.notes) {
-    aoa.push([]);
-    aoa.push(["Notes / réserves :", devis.notes]);
-  }
+  empty(1);
+  newRow([[0, FOOTER.validite, arial(12)]], 16);
 
-  aoa.push([]);
-  aoa.push(["GARANTIES DE PAIEMENT :", FOOTER.garantiesPaiement]);
-  aoa.push(["CONDITIONS DE PAIEMENT :", FOOTER.conditionsPaiement]);
-  aoa.push(["GARANTIE ASSURANCE :", FOOTER.garantieAssurance]);
-  aoa.push(["T.V.A A TAUX REDUIT :", FOOTER.tvaReduite]);
-  aoa.push([]);
-  aoa.push([COMPANY.contact]);
+  const footerBlock = (title: string, text: string) => {
+    const rT = newRow([[0, title, { ...arial(12, true), alignment: { horizontal: "left" } }]]);
+    merge(rT, 0, rT, 1);
+    const rX = newRow([[0, text, { ...arial(12), alignment: { horizontal: "left", vertical: "top", wrapText: true } }]]);
+    merge(rX, 0, rX, 6);
+  };
+  footerBlock("GARANTIES DE PAIEMENT:", FOOTER.garantiesPaiement);
+  footerBlock("CONDITIONS DE PAIEMENT:", FOOTER.conditionsPaiement);
+  footerBlock("GARANTIE ASSURANCE:", FOOTER.garantieAssurance);
+  footerBlock("T.V.A A TAUX REDUIT:", FOOTER.tvaReduite);
+  empty(2);
+  newRow([[4, COMPANY.contact, arial(12)]]);
 
-  await saveWorkbook(
-    aoa,
-    [22, 80, 8, 8, 12, 14],
-    `Devis${devis.numero}${devis.client ? `-${devis.client.replace(/[^\p{L}\p{N}]+/gu, "-")}` : ""}.xlsx`,
-    "Devis",
-  );
+  const ws = buildWorksheet(XLSX, { rows, merges, rowHeights, widths: [18.5, 65.83, 14.33, 7.33, 14, 15.5, 21.33] });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws as never, "Devis");
+
+  const pageSetup = `paperSize="9" orientation="portrait" scale="60" fitToHeight="3"`;
+  const definedNames = `<definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">'Devis'!$A$1:$G$${rows.length}</definedName></definedNames>`;
+  return writeWithPageSetup(wb, pageSetup, definedNames);
 }
 
 export async function exportCatalogToExcel(items: CatalogItem[]): Promise<void> {
-  const aoa: unknown[][] = [
-    ["Article", "Localisation", "Désignation", "Unité", "PU HT", "Nb devis"],
-  ];
-  for (const i of items) {
-    aoa.push([i.article, i.localisation, i.designation, i.unit, i.pu, i.count ?? 1]);
-  }
-  await saveWorkbook(aoa, [8, 16, 90, 8, 10, 9], "Base-tarifaire-Necens-Plus.xlsx", "Base tarifaire");
+  const XLSX = await loadXlsxStyled();
+  const aoa: unknown[][] = [["Article", "Localisation", "Désignation", "Unité", "PU HT", "Nb devis"]];
+  for (const i of items) aoa.push([i.article, i.localisation, i.designation, i.unit, i.pu, i.count ?? 1]);
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws["!cols"] = [8, 16, 90, 8, 10, 9].map((wch) => ({ wch }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Base tarifaire");
+  XLSX.writeFile(wb, "Base-tarifaire-Necens-Plus.xlsx");
 }
