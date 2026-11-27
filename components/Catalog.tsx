@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ARTICLES, type ArticleN, type CatalogItem, eur, uid } from "@/lib/devis";
 import { mergeCatalog, parseDevisFile, type ImportReport } from "@/lib/import-devis";
+import { exportCatalogToExcel } from "@/lib/export-devis";
 
 type Props = {
   items: CatalogItem[];
@@ -79,6 +80,9 @@ export default function Catalog({ items, onChange, onAddToDevis }: Props) {
               style={{ display: "none" }}
             />
           </label>
+          <button className="ghost" onClick={() => exportCatalogToExcel(items)}>
+            ⬇ Exporter la base (Excel)
+          </button>
         </div>
         {report && (
           <p style={{ marginBottom: 0, marginTop: 10 }}>

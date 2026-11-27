@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   ARTICLES,
   COMPANY,
@@ -12,6 +13,7 @@ import {
   type Devis,
   type DevisLine,
 } from "@/lib/devis";
+import { exportDevisToExcel } from "@/lib/export-devis";
 
 type Props = {
   devis: Devis;
@@ -22,6 +24,17 @@ type Props = {
 
 export default function QuoteEditor({ devis, catalog, onChange, onSave }: Props) {
   const totals = devisTotals(devis);
+  const [exporting, setExporting] = useState(false);
+
+  async function exportExcel() {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      await exportDevisToExcel(devis);
+    } finally {
+      setExporting(false);
+    }
+  }
 
   function patch(p: Partial<Devis>) {
     onChange({ ...devis, ...p });
@@ -351,6 +364,9 @@ export default function QuoteEditor({ devis, catalog, onChange, onSave }: Props)
           </button>
           <button className="ghost" onClick={() => window.print()}>
             🖨 Imprimer / PDF
+          </button>
+          <button className="ghost" onClick={exportExcel} disabled={exporting}>
+            {exporting ? "Export en cours…" : "📊 Exporter Excel"}
           </button>
         </div>
       </div>
