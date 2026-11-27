@@ -1,0 +1,150 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Catalog from "@/components/Catalog";
+import Chat from "@/components/Chat";
+import Familles from "@/components/Familles";
+import History from "@/components/History";
+import QuoteEditor from "@/components/QuoteEditor";
+import { catalogToText, emptyDevis, uid, newNumero, type CatalogItem, type Devis } from "@/lib/devis";
+import { seedCatalog } from "@/lib/catalog-seed";
+
+type Tab = "devis" | "familles" | "catalog" | "history" | "chat";
+
+const LS_CATALOG = "necens-catalog";
+const LS_HISTORY = "necens-history";
+
+function load<T>(key: string, fallback: T): T {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export default function Home() {
+  const [tab, setTab] = useState<Tab>("devis");
+  const [hydrated, setHydrated] = useState(false);
+  const [catalog, setCatalog] = useState<CatalogItem[]>([]);
+  const [devis, setDevis] = useState<Devis>(emptyDevis);
+  const [history, setHistory] = useState<Devis[]>([]);
+
+  useEffect(() => {
+    setCatalog(load<CatalogItem[]>(LS_CATALOG, seedCatalog()));
+    setHistory(load<Devis[]>(LS_HISTORY, []));
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (hydrated) window.localStorage.setItem(LS_CATALOG, JSON.stringify(catalog));
+  }, [catalog, hydrated]);
+
+  useEffect(() => {
+    if (hydrated) window.localStorage.setItem(LS_HISTORY, JSON.stringify(history));
+  }, [history, hydrated]);
+
+  const catalogText = useMemo(() => catalogToText(catalog), [catalog]);
+
+  function saveDevis() {
+    const entry = { ...devis, savedAt: new Date().toISOString() };
+    setHistory((prev) => [entry, ...prev.filter((d) => d.id !== entry.id)]);
+    alert(`Devis ${entry.numero} enregistré.`);
+  }
+
+  function openDevis(d: Devis) {
+    setDevis(d);
+    setTab("devis");
+  }
+
+  function duplicateDevis(d: Devis) {
+    setDevis({
+      ...d,
+      id: uid(),
+      numero: newNumero(),
+      date: new Date().toISOString().slice(0, 10),
+      savedAt: undefined,
+    });
+    setTab("devis");
+  }
+
+  function newDevis() {
+    setDevis(emptyDevis());
+    setTab("devis");
+  }
+
+  return (
+    <div className="app">
+      <header className="app-header">
+        <h1>Necens Plus — Devis Rénovation</h1>
+        <span>
+          <button className="ghost" onClick={newDevis}>
+            + Nouveau devis
+          </button>
+        </span>
+      </header>
+
+      <nav className="tabs no-print">
+        <button className={tab === "devis" ? "active" : ""} onClick={() => setTab("devis")}>
+          Devis en cours
+        </button>
+        <button className={tab === "familles" ? "active" : ""} onClick={() => setTab("familles")}>
+          Postes types
+        </button>
+        <button className={tab === "catalog" ? "active" : ""} onClick={() => setTab("catalog")}>
+          Base tarifaire ({catalog.length})
+        </button>
+        <button className={tab === "history" ? "active" : ""} onClick={() => setTab("history")}>
+          Historique ({history.length})
+        </button>
+        <button className={tab === "chat" ? "active" : ""} onClick={() => setTab("chat")}>
+          Assistant IA
+        </button>
+      </nav>
+
+      {!hydrated ? null : tab === "devis" ? (
+        <QuoteEditor devis={devis} catalog={catalog} onChange={setDevis} onSave={saveDevis} />
+      ) : tab === "familles" ? (
+        <Familles
+          catalog={catalog}
+          onAddLine={(line) =>
+            setDevis((prev) => ({ ...prev, lines: [...prev.lines, { ...line, id: uid() }] }))
+          }
+        />
+      ) : tab === "catalog" ? (
+        <Catalog
+          items={catalog}
+          onChange={setCatalog}
+          onAddToDevis={(item) => {
+            setDevis((prev) => ({
+              ...prev,
+              lines: [
+                ...prev.lines,
+                {
+                  id: uid(),
+                  article: item.article,
+                  localisation: item.localisation,
+                  designation: item.designation,
+                  unit: item.unit,
+                  qty: 1,
+                  pu: item.pu,
+                },
+              ],
+            }));
+            setTab("devis");
+          }}
+        />
+      ) : tab === "history" ? (
+        <History
+          devisList={history}
+          onOpen={openDevis}
+          onDuplicate={duplicateDevis}
+          onDelete={(id) => setHistory((prev) => prev.filter((d) => d.id !== id))}
+        />
+      ) : (
+        <Chat catalog={catalog} />
+      )}
+    </div>
+  );
+}
