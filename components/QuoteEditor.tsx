@@ -120,6 +120,14 @@ export default function QuoteEditor({ devis, catalog, onChange, onSave }: Props)
           />
         </div>
         <div>
+          <label>Ville + CP du client</label>
+          <input
+            value={devis.clientVille ?? ""}
+            placeholder="75012 Paris"
+            onChange={(e) => patch({ clientVille: e.target.value })}
+          />
+        </div>
+        <div>
           <label>Adresse du chantier (rue)</label>
           <input
             value={devis.adresse}
@@ -207,6 +215,10 @@ export default function QuoteEditor({ devis, catalog, onChange, onSave }: Props)
                 <div className="row">
                   <span className="lbl"></span>
                   <span className="val">{devis.clientAdresse ?? ""}</span>
+                </div>
+                <div className="row">
+                  <span className="lbl"></span>
+                  <span className="val">{devis.clientVille ?? ""}</span>
                 </div>
               </div>
             </div>

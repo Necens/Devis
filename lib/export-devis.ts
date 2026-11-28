@@ -174,11 +174,11 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
   const vin = (sz: number, bold = false) => ({ font: { name: "Vinci Sans", sz, bold } });
   const arial = (sz: number, bold = false) => ({ font: { name: "Arial", sz, bold } });
   const arialLabel = { font: { name: "Arial", sz: 10, bold: true, underline: true } };
-  const frameRow = (edges: { l?: boolean; r?: boolean; t?: boolean; b?: boolean }) => {
+  const frameRow = (edges: { l?: boolean; r?: boolean; t?: boolean; b?: boolean }, hpt?: number) => {
     const cells: Array<[col: number, v: unknown, s?: StyleSpec]> = [];
     if (edges.l) cells.push([0, "", { border: { left: MED, top: edges.t ? MED : undefined, bottom: edges.b ? MED : undefined } }]);
     if (edges.r) cells.push([6, "", { border: { right: MED, top: edges.t ? MED : undefined, bottom: edges.b ? MED : undefined } }]);
-    return newRow(cells);
+    return newRow(cells, hpt);
   };
   const B = (o: Partial<Record<"left" | "right" | "top" | "bottom", Border>>): StyleSpec["border"] => o;
 
@@ -257,7 +257,13 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
     [3, "", { border: { left: MED } }],
     [6, "", { border: { right: MED } }],
   ], 13.75);
-  for (let i = 0; i < 2; i++) {
+  newRow([
+    [0, "", { border: { left: MED } }],
+    [1, devis.clientVille ?? "", { ...arial(10), alignment: { horizontal: "center" }, border: { right: MED } }],
+    [3, "", { border: { left: MED } }],
+    [6, "", { border: { right: MED } }],
+  ], 13.75);
+  for (let i = 0; i < 1; i++) {
     newRow([
       [0, "", { border: { left: MED } }],
       [1, "", { border: { right: MED } }],
@@ -346,6 +352,8 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
         const base = tableBorders(col);
         return last ? { ...base, bottom: MED } : base;
       };
+      const hLoc = Math.ceil((l.localisation || "").length / 15) * 13 + 5;
+      const hDes = Math.ceil((l.designation || "").length / 50) * 14 + 4;
       const r = newRow([
         [0, l.localisation, { ...vin(12, true), alignment: { horizontal: "center", vertical: "center", wrapText: true }, border: b(0) }],
         [1, l.designation, { ...vin(14), alignment: { horizontal: "left", vertical: "center", wrapText: true }, border: b(1) }],
@@ -354,13 +362,13 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
         [4, num(l.qty), { ...vin(14), alignment: { horizontal: "right", vertical: "center" }, border: b(4) }],
         [5, num(l.pu), { ...vin(14), alignment: { vertical: "center" }, numFmt: MONEY, border: b(5) }],
         [6, num(l.qty) * num(l.pu), { ...vin(14), alignment: { vertical: "center" }, numFmt: MONEY, border: b(6) }],
-      ]);
+      ], Math.max(18, hDes, hLoc));
       merge(r, 1, r, 2);
     });
     empty(1, 16);
   }
 
-  frameRow({ l: true, r: true, t: true });
+  frameRow({ l: true, r: true, t: true }, 21);
   const totals = devisTotals(devis);
   const totalRow = (label: string, value: number) => {
     const r = newRow([
@@ -368,7 +376,7 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
       [1, label, { ...vin(16, true), alignment: { horizontal: "center" } }],
       [2, "", {}],
       [6, value, { ...vin(16, true), alignment: { horizontal: "right" }, numFmt: MONEY, border: { right: MED } }],
-    ]);
+    ], 21);
     merge(r, 1, r, 2);
   };
   totalRow("TOTAL EN € H.T.", num(totals.ht));
@@ -379,23 +387,26 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
     [0, " ", { border: { left: MED, bottom: MED } }],
     [1, "", { border: { bottom: MED } }],
     [6, "", { border: { right: MED, bottom: MED } }],
-  ]);
+  ], 22);
 
-  empty(1);
-  newRow([[0, FOOTER.validite, arial(12)]], 16);
+  empty(1, 20);
+  newRow([[0, FOOTER.validite, arial(12)]], 20);
 
   const footerBlock = (title: string, text: string) => {
-    const rT = newRow([[0, title, { ...arial(12, true), alignment: { horizontal: "left" } }]]);
+    const rT = newRow([[0, title, { ...arial(12, true), alignment: { horizontal: "left" } }]], 20);
     merge(rT, 0, rT, 1);
-    const rX = newRow([[0, text, { ...arial(12), alignment: { horizontal: "left", vertical: "top", wrapText: true } }]]);
+    const hTxt = Math.max(20, Math.ceil((text || "").length / 60) * 14 + 6);
+    const rX = newRow([[0, text, { ...arial(12), alignment: { horizontal: "left", vertical: "top", wrapText: true } }]], hTxt);
     merge(rX, 0, rX, 6);
   };
   footerBlock("GARANTIES DE PAIEMENT:", FOOTER.garantiesPaiement);
   footerBlock("CONDITIONS DE PAIEMENT:", FOOTER.conditionsPaiement);
   footerBlock("GARANTIE ASSURANCE:", FOOTER.garantieAssurance);
   footerBlock("T.V.A A TAUX REDUIT:", FOOTER.tvaReduite);
-  empty(2);
-  newRow([[4, COMPANY.contact, arial(12)]]);
+  empty(1, 20);
+  empty(1, 21);
+  empty(1, 21);
+  newRow([[4, COMPANY.contact, arial(12)]], 21);
 
   const ws = buildWorksheet(XLSX, { rows, merges, rowHeights, widths: [18.5, 65.83, 14.33, 7.33, 14, 15.5, 21.33] });
   const wb = XLSX.utils.book_new();
