@@ -61,7 +61,9 @@ export type Devis = {
   numero: string;
   date: string;
   client: string;
+  clientAdresse?: string;
   adresse: string;
+  ville?: string;
   complement: string;
   lines: DevisLine[];
   remisePct: number;
@@ -94,7 +96,9 @@ export function emptyDevis(): Devis {
     numero: newNumero(),
     date: new Date().toISOString().slice(0, 10),
     client: "",
+    clientAdresse: "",
     adresse: "",
+    ville: "",
     complement: "",
     lines: [],
     remisePct: 0,

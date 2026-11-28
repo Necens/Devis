@@ -251,7 +251,13 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
     [3, "", { border: { left: MED } }],
     [6, "", { border: { right: MED } }],
   ]);
-  for (let i = 0; i < 3; i++) {
+  newRow([
+    [0, "", { border: { left: MED } }],
+    [1, devis.clientAdresse ?? "", { ...arial(10), alignment: { horizontal: "center" }, border: { right: MED } }],
+    [3, "", { border: { left: MED } }],
+    [6, "", { border: { right: MED } }],
+  ], 13.75);
+  for (let i = 0; i < 2; i++) {
     newRow([
       [0, "", { border: { left: MED } }],
       [1, "", { border: { right: MED } }],
@@ -273,11 +279,14 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
 
   empty(1, 16);
 
-  const adresseLines = [devis.adresse, devis.complement].filter(Boolean);
-  adresseLines.forEach((line) => {
-    const r = newRow([[1, line, { ...vin(14, true), alignment: { horizontal: "center", vertical: "center" } }]], 18);
-    merge(r, 1, r, 5);
-  });
+  const chantierLines = [devis.adresse, devis.ville, devis.complement];
+  if (chantierLines.some(Boolean)) {
+    for (const line of chantierLines) {
+      const r = newRow([[1, line ?? "", { ...vin(14, true), alignment: { horizontal: "center", vertical: "center" } }]], 18);
+      merge(r, 1, r, 5);
+    }
+  }
+  empty(1, 16);
   empty(1, 24);
 
   const rHead1 = rows.length;

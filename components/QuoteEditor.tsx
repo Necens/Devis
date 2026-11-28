@@ -112,15 +112,31 @@ export default function QuoteEditor({ devis, catalog, onChange, onSave }: Props)
           />
         </div>
         <div>
-          <label>Adresse du chantier</label>
+          <label>Adresse du client</label>
+          <input
+            value={devis.clientAdresse ?? ""}
+            placeholder="Adresse du client"
+            onChange={(e) => patch({ clientAdresse: e.target.value })}
+          />
+        </div>
+        <div>
+          <label>Adresse du chantier (rue)</label>
           <input
             value={devis.adresse}
-            placeholder="Adresse"
+            placeholder="N° et rue"
             onChange={(e) => patch({ adresse: e.target.value })}
           />
         </div>
         <div>
-          <label>Complément (étage, bâtiment…)</label>
+          <label>Ville + code postal</label>
+          <input
+            value={devis.ville ?? ""}
+            placeholder="75012 Paris"
+            onChange={(e) => patch({ ville: e.target.value })}
+          />
+        </div>
+        <div>
+          <label>Divers (étage, bâtiment…)</label>
           <input
             value={devis.complement}
             onChange={(e) => patch({ complement: e.target.value })}
@@ -188,6 +204,10 @@ export default function QuoteEditor({ devis, catalog, onChange, onSave }: Props)
                   <span className="lbl">Client:</span>
                   <span className="val">{devis.client}</span>
                 </div>
+                <div className="row">
+                  <span className="lbl"></span>
+                  <span className="val">{devis.clientAdresse ?? ""}</span>
+                </div>
               </div>
             </div>
             <div>
@@ -198,15 +218,13 @@ export default function QuoteEditor({ devis, catalog, onChange, onSave }: Props)
               </div>
             </div>
           </div>
-          <div className="devis-chantier">
-            {devis.adresse}
-            {devis.complement ? (
-              <>
-                <br />
-                {devis.complement}
-              </>
-            ) : null}
-          </div>
+          {[devis.adresse, devis.ville, devis.complement].some(Boolean) && (
+            <div className="devis-chantier">
+              {[devis.adresse, devis.ville, devis.complement].map((l, i) => (
+                <div key={i}>{l || "\u00A0"}</div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="panel">
