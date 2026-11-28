@@ -1,4 +1,5 @@
 import { ARTICLES, COMPANY, FOOTER, articleSubtotal, devisTotals, type CatalogItem, type Devis } from "./devis";
+import { LOGO_NECENS_B64 } from "./logo-necens";
 
 type Border = { style: string; color?: { rgb: string } };
 type StyleSpec = {
@@ -393,12 +394,10 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
 
   const pageSetup = `paperSize="9" orientation="portrait" scale="60"`;
   const definedNames = `<definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">'Devis'!$A$1:$G$${rows.length}</definedName></definedNames>`;
-  let logo: ArrayBuffer | null = null;
-  try {
-    const res = await fetch("/logo-necens.png");
-    if (res.ok) logo = await res.arrayBuffer();
-  } catch {}
-  return writeWithPageSetup(wb, pageSetup, definedNames, logo);
+  const bin = atob(LOGO_NECENS_B64);
+  const logo = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) logo[i] = bin.charCodeAt(i);
+  return writeWithPageSetup(wb, pageSetup, definedNames, logo.buffer);
 }
 
 export async function exportCatalogToExcel(items: CatalogItem[]): Promise<void> {

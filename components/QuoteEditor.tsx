@@ -14,6 +14,7 @@ import {
   type DevisLine,
 } from "@/lib/devis";
 import { exportDevisToExcel } from "@/lib/export-devis";
+import { LOGO_NECENS_B64 } from "@/lib/logo-necens";
 
 type Props = {
   devis: Devis;
@@ -150,7 +151,7 @@ export default function QuoteEditor({ devis, catalog, onChange, onSave }: Props)
 
       <div className="print-area">
         <div className="print-only">
-          <img src="/logo-necens.png" alt="NECENS PLUS" className="devis-logo" />
+          <img src={`data:image/png;base64,${LOGO_NECENS_B64}`} alt="NECENS PLUS" className="devis-logo" />
           <div className="devis-activities">
             {COMPANY.activites.map((a, i) => (
               <div key={a} className={i === 0 ? "act-first" : undefined}>

@@ -367,7 +367,7 @@ table.devis-table input:focus {
   }
 
   .devis-activities {
-    text-align: center;
+    text-align: left;
     font-family: "Times New Roman", Times, serif;
     font-size: 13pt;
     font-style: italic;
