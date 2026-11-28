@@ -150,6 +150,7 @@ export default function QuoteEditor({ devis, catalog, onChange, onSave }: Props)
 
       <div className="print-area">
         <div className="print-only">
+          <img src="/logo-necens.png" alt="NECENS PLUS" className="devis-logo" />
           <div className="devis-activities">
             {COMPANY.activites.map((a, i) => (
               <div key={a} className={i === 0 ? "act-first" : undefined}>

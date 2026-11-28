@@ -59,10 +59,15 @@ function buildWorksheet(XLSX: XlsxModule, spec: SheetSpec): Record<string, unkno
   return ws;
 }
 
+const DRAWING_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="4699000" cy="1270000"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="1" name="Logo"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`;
+
+const DRAWING_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.png"/></Relationships>`;
+
 async function writeWithPageSetup(
   wb: import("xlsx").WorkBook,
   pageSetup: string,
   definedNames: string,
+  logo: ArrayBuffer | null,
 ): Promise<ArrayBuffer> {
   const XLSX = await loadXlsxStyled();
   const buf = XLSX.write(wb, { bookType: "xlsx", type: "array" }) as ArrayBuffer;
@@ -78,6 +83,41 @@ async function writeWithPageSetup(
       else xml = xml.replace("</worksheet>", `${tag}</worksheet>`);
     }
     zip.file("xl/worksheets/sheet1.xml", xml);
+  }
+  if (logo) {
+    zip.file("xl/media/image1.png", logo);
+    zip.file("xl/drawings/drawing1.xml", DRAWING_XML);
+    zip.file("xl/drawings/_rels/drawing1.xml.rels", DRAWING_RELS);
+    const sheetRelsPath = "xl/worksheets/_rels/sheet1.xml.rels";
+    const existingRels = zip.file(sheetRelsPath);
+    if (!existingRels) {
+      zip.file(
+        sheetRelsPath,
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>`,
+      );
+    }
+    const ctFile = zip.file("[Content_Types].xml");
+    if (ctFile) {
+      let ct = await ctFile.async("string");
+      if (!ct.includes('Extension="png"')) {
+        ct = ct.replace("</Types>", '<Default Extension="png" ContentType="image/png"/></Types>');
+      }
+      if (!ct.includes("/xl/drawings/drawing1.xml")) {
+        ct = ct.replace(
+          "</Types>",
+          '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>',
+        );
+      }
+      zip.file("[Content_Types].xml", ct);
+    }
+    const sheetFile2 = zip.file("xl/worksheets/sheet1.xml");
+    if (sheetFile2) {
+      let xml = await sheetFile2.async("string");
+      if (!xml.includes("<drawing")) {
+        xml = xml.replace("</worksheet>", '<drawing r:id="rId1"/></worksheet>');
+      }
+      zip.file("xl/worksheets/sheet1.xml", xml);
+    }
   }
   const wbFile = zip.file("xl/workbook.xml");
   if (wbFile && definedNames) {
@@ -141,7 +181,8 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
   };
   const B = (o: Partial<Record<"left" | "right" | "top" | "bottom", Border>>): StyleSpec["border"] => o;
 
-  empty(7);
+  empty(1, 25);
+  empty(6);
 
   newRow(
     [[0, COMPANY.activites[0], { font: { name: "Times New Roman", sz: 14, italic: true, color: { rgb: GRIS } }, alignment: { vertical: "center" } }]],
@@ -159,7 +200,7 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
   const dateVal = new Date(`${devis.date}T00:00:00`);
   const safeDate = Number.isNaN(dateVal.getTime()) ? new Date() : dateVal;
 
-  newRow([
+  const rBox1Top = newRow([
     [0, "", { border: { left: MED, top: MED } }],
     [1, "", { border: { right: MED, top: MED } }],
     [3, `DEVIS N° ${devis.numero}`, { ...arial(10, true), alignment: { horizontal: "center", vertical: "center" }, border: { left: MED, top: MED } }],
@@ -190,7 +231,7 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
     [5, "", { border: { bottom: MED } }],
     [6, "", { border: { right: MED, bottom: MED } }],
   ]);
-  merge(8 + 6, 3, rBox1Bot, 6);
+  merge(rBox1Top, 3, rBox1Bot, 6);
 
   empty(1, 20.25);
 
@@ -352,7 +393,12 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
 
   const pageSetup = `paperSize="9" orientation="portrait" scale="60"`;
   const definedNames = `<definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">'Devis'!$A$1:$G$${rows.length}</definedName></definedNames>`;
-  return writeWithPageSetup(wb, pageSetup, definedNames);
+  let logo: ArrayBuffer | null = null;
+  try {
+    const res = await fetch("/logo-necens.png");
+    if (res.ok) logo = await res.arrayBuffer();
+  } catch {}
+  return writeWithPageSetup(wb, pageSetup, definedNames, logo);
 }
 
 export async function exportCatalogToExcel(items: CatalogItem[]): Promise<void> {
