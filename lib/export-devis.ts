@@ -176,8 +176,10 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
   const arialLabel = { font: { name: "Arial", sz: 10, bold: true, underline: true } };
   const frameRow = (edges: { l?: boolean; r?: boolean; t?: boolean; b?: boolean }, hpt?: number) => {
     const cells: Array<[col: number, v: unknown, s?: StyleSpec]> = [];
-    if (edges.l) cells.push([0, "", { border: { left: MED, top: edges.t ? MED : undefined, bottom: edges.b ? MED : undefined } }]);
-    if (edges.r) cells.push([6, "", { border: { right: MED, top: edges.t ? MED : undefined, bottom: edges.b ? MED : undefined } }]);
+    const e = { top: edges.t ? MED : undefined, bottom: edges.b ? MED : undefined };
+    cells.push([0, "", { border: { left: MED, ...e } }]);
+    for (const col of [1, 2, 3, 4, 5]) cells.push([col, "", { border: e }]);
+    cells.push([6, "", { border: { right: MED, ...e } }]);
     return newRow(cells, hpt);
   };
   const B = (o: Partial<Record<"left" | "right" | "top" | "bottom", Border>>): StyleSpec["border"] => o;
@@ -253,13 +255,13 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
   ]);
   newRow([
     [0, "", { border: { left: MED } }],
-    [1, devis.clientAdresse ?? "", { ...arial(10), alignment: { horizontal: "center" }, border: { right: MED } }],
+    [1, devis.clientAdresse ?? "", { ...arial(10), alignment: { horizontal: "left" }, border: { right: MED } }],
     [3, "", { border: { left: MED } }],
     [6, "", { border: { right: MED } }],
   ], 13.75);
   newRow([
     [0, "", { border: { left: MED } }],
-    [1, devis.clientVille ?? "", { ...arial(10), alignment: { horizontal: "center" }, border: { right: MED } }],
+    [1, devis.clientVille ?? "", { ...arial(10), alignment: { horizontal: "left" }, border: { right: MED } }],
     [3, "", { border: { left: MED } }],
     [6, "", { border: { right: MED } }],
   ], 13.75);
@@ -322,36 +324,44 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
   merge(rHead1, 5, rHead2, 5);
   merge(rHead1, 6, rHead2, 6);
 
-  empty(1, 16);
-
-  const tableBorders = (col: number): StyleSpec["border"] => {
-    if (col === 0) return { left: MED, right: THIN, top: THIN };
-    if (col === 1) return { left: THIN, top: THIN };
-    if (col === 2) return { right: THIN, top: THIN };
-    if (col === 6) return { right: MED, top: THIN };
-    return { left: THIN, right: THIN, top: THIN };
+  const gridBorders = (col: number, top: Border = THIN): StyleSpec["border"] => {
+    if (col === 0) return { left: MED, right: THIN, top };
+    if (col === 1) return { left: THIN, top };
+    if (col === 2) return { right: THIN, top };
+    if (col === 6) return { left: THIN, right: MED, top };
+    return { left: THIN, right: THIN, top };
+  };
+  const gridRow = (top: Border = THIN, hpt = 16) => {
+    newRow(
+      ([0, 1, 2, 3, 4, 5, 6] as const).map((col) => [col, "", { border: gridBorders(col, top) }]),
+      hpt,
+    );
   };
 
-  for (const a of ARTICLES) {
-    const lines = devis.lines.filter((l) => l.article === a.n);
-    if (lines.length === 0) continue;
+  gridRow(MED);
+
+  const blocks = ARTICLES.map((a) => ({ a, lines: devis.lines.filter((l) => l.article === a.n) })).filter(
+    (b) => b.lines.length > 0,
+  );
+  const lastLineId = blocks.length > 0 ? blocks[blocks.length - 1].lines[blocks[blocks.length - 1].lines.length - 1].id : null;
+
+  blocks.forEach(({ a, lines }, bi) => {
     const rTitle = newRow([
-      [0, String(a.n), { ...vin(12, true), alignment: { horizontal: "center" }, ...{ border: tableBorders(0) } }],
+      [0, String(a.n), { ...vin(12, true), alignment: { horizontal: "center" }, border: gridBorders(0) }],
       [1, a.nom, { ...vin(12, true), alignment: { horizontal: "center" }, numFmt: "@", border: { left: THIN, right: THIN, top: THIN, bottom: THIN } }],
-      [3, "", { border: { left: THIN, right: THIN, top: THIN, bottom: THIN } }],
-      [4, "", { border: { left: THIN, right: THIN, top: THIN, bottom: THIN } }],
-      [5, "", { border: { left: THIN, right: THIN, top: THIN, bottom: THIN } }],
-      [6, num(articleSubtotal(devis.lines, a.n)), { ...vin(16, true), alignment: { horizontal: "right" }, numFmt: MONEY, border: { left: THIN, right: MED, top: THIN, bottom: THIN } }],
+      [2, "", { border: { right: THIN, bottom: THIN } }],
+      [3, "", { border: { left: THIN, right: THIN, top: THIN } }],
+      [4, "", { border: { left: THIN, right: THIN, top: THIN } }],
+      [5, "", { border: { left: THIN, right: THIN, top: THIN } }],
+      [6, num(articleSubtotal(devis.lines, a.n)), { ...vin(16, true), alignment: { horizontal: "right" }, numFmt: MONEY, border: { left: THIN, right: MED, top: THIN } }],
     ], 21);
     merge(rTitle, 1, rTitle, 2);
-    empty(1, 16);
+    gridRow();
 
-    lines.forEach((l, i) => {
-      const last = i === lines.length - 1;
-      const b = (col: number): StyleSpec["border"] => {
-        const base = tableBorders(col);
-        return last ? { ...base, bottom: MED } : base;
-      };
+    lines.forEach((l) => {
+      const isLast = l.id === lastLineId;
+      const b = (col: number): StyleSpec["border"] =>
+        isLast ? { ...gridBorders(col), bottom: MED } : gridBorders(col);
       const hLoc = Math.ceil((l.localisation || "").length / 15) * 13 + 5;
       const hDes = Math.ceil((l.designation || "").length / 50) * 14 + 4;
       const r = newRow([
@@ -365,8 +375,8 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
       ], Math.max(18, hDes, hLoc));
       merge(r, 1, r, 2);
     });
-    empty(1, 16);
-  }
+    if (bi < blocks.length - 1) gridRow();
+  });
 
   frameRow({ l: true, r: true, t: true }, 21);
   const totals = devisTotals(devis);
@@ -383,11 +393,7 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
   if (devis.remisePct > 0) totalRow(`Remise ${devis.remisePct} %`, -num(totals.remise));
   totalRow(`TVA ${String(devis.tvaRate).replace(".", ",")} %`, num(totals.tva));
   totalRow("TOTAL EN € T.T.C.", num(totals.ttc));
-  newRow([
-    [0, " ", { border: { left: MED, bottom: MED } }],
-    [1, "", { border: { bottom: MED } }],
-    [6, "", { border: { right: MED, bottom: MED } }],
-  ], 22);
+  frameRow({ l: true, r: true, b: true }, 22);
 
   empty(1, 20);
   newRow([[0, FOOTER.validite, arial(12)]], 20);

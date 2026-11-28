@@ -214,11 +214,11 @@ export default function QuoteEditor({ devis, catalog, onChange, onSave }: Props)
                 </div>
                 <div className="row">
                   <span className="lbl"></span>
-                  <span className="val">{devis.clientAdresse ?? ""}</span>
+                  <span className="val left">{devis.clientAdresse ?? ""}</span>
                 </div>
                 <div className="row">
                   <span className="lbl"></span>
-                  <span className="val">{devis.clientVille ?? ""}</span>
+                  <span className="val left">{devis.clientVille ?? ""}</span>
                 </div>
               </div>
             </div>
