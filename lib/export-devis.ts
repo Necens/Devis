@@ -395,7 +395,7 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
   const footerBlock = (title: string, text: string) => {
     const rT = newRow([[0, title, { ...arial(12, true), alignment: { horizontal: "left" } }]], 20);
     merge(rT, 0, rT, 1);
-    const hTxt = Math.max(20, Math.ceil((text || "").length / 60) * 14 + 6);
+    const hTxt = Math.max(20, Math.ceil((text || "").length / 70) * 14);
     const rX = newRow([[0, text, { ...arial(12), alignment: { horizontal: "left", vertical: "top", wrapText: true } }]], hTxt);
     merge(rX, 0, rX, 6);
   };
