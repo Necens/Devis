@@ -72,7 +72,10 @@ async function writeWithPageSetup(
   if (sheetFile) {
     let xml = await sheetFile.async("string");
     if (!xml.includes("<pageSetup")) {
-      xml = xml.replace("</worksheet>", `<pageSetup ${pageSetup}/></worksheet>`);
+      const tag = `<pageSetup ${pageSetup}/>`;
+      if (/<pageMargins[^>]*\/>/.test(xml)) xml = xml.replace(/(<pageMargins[^>]*\/>)/, `$1${tag}`);
+      else if (xml.includes("<ignoredErrors")) xml = xml.replace(/<ignoredErrors/, `${tag}<ignoredErrors`);
+      else xml = xml.replace("</worksheet>", `${tag}</worksheet>`);
     }
     zip.file("xl/worksheets/sheet1.xml", xml);
   }
@@ -125,6 +128,8 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
     merges.push({ s: { r: r1, c: c1 }, e: { r: r2, c: c2 } });
   }
 
+  const num = (x: unknown): number => (typeof x === "number" && Number.isFinite(x) ? x : 0);
+
   const vin = (sz: number, bold = false) => ({ font: { name: "Vinci Sans", sz, bold } });
   const arial = (sz: number, bold = false) => ({ font: { name: "Arial", sz, bold } });
   const arialLabel = { font: { name: "Arial", sz: 10, bold: true, underline: true } };
@@ -151,6 +156,8 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
   empty(1, 14);
 
   const correspParts = COMPANY.adresse.split(",").map((p) => p.trim());
+  const dateVal = new Date(`${devis.date}T00:00:00`);
+  const safeDate = Number.isNaN(dateVal.getTime()) ? new Date() : dateVal;
 
   newRow([
     [0, "", { border: { left: MED, top: MED } }],
@@ -192,7 +199,7 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
     [0, "", { border: { left: MED, top: MED } }],
     [1, "", { border: { right: MED, top: MED } }],
     [3, "Date:", { ...arial(10, true), alignment: { horizontal: "center", vertical: "center" }, border: { left: MED, top: MED } }],
-    [4, new Date(`${devis.date}T00:00:00`), { ...arial(10, true), alignment: { horizontal: "center", vertical: "center" }, numFmt: "dd/mm/yyyy", border: { top: MED } }],
+    [4, safeDate, { ...arial(10, true), alignment: { horizontal: "center", vertical: "center" }, numFmt: "dd/mm/yyyy", border: { top: MED } }],
     [5, "", { border: { top: MED } }],
     [6, "", { border: { right: MED, top: MED } }],
   ]);
@@ -277,7 +284,7 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
       [3, "", { border: { left: THIN, right: THIN, top: THIN, bottom: THIN } }],
       [4, "", { border: { left: THIN, right: THIN, top: THIN, bottom: THIN } }],
       [5, "", { border: { left: THIN, right: THIN, top: THIN, bottom: THIN } }],
-      [6, articleSubtotal(devis.lines, a.n), { ...vin(16, true), alignment: { horizontal: "right" }, numFmt: MONEY, border: { left: THIN, right: MED, top: THIN, bottom: THIN } }],
+      [6, num(articleSubtotal(devis.lines, a.n)), { ...vin(16, true), alignment: { horizontal: "right" }, numFmt: MONEY, border: { left: THIN, right: MED, top: THIN, bottom: THIN } }],
     ], 21);
     merge(rTitle, 1, rTitle, 2);
     empty(1, 16);
@@ -293,9 +300,9 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
         [1, l.designation, { ...vin(14), alignment: { horizontal: "left", vertical: "center", wrapText: true }, border: b(1) }],
         [2, "", { ...vin(14), border: b(2) }],
         [3, l.unit, { ...vin(14), alignment: { horizontal: "center", vertical: "center" }, border: b(3) }],
-        [4, l.qty, { ...vin(14), alignment: { horizontal: "right", vertical: "center" }, border: b(4) }],
-        [5, l.pu, { ...vin(14), alignment: { vertical: "center" }, numFmt: MONEY, border: b(5) }],
-        [6, l.qty * l.pu, { ...vin(14), alignment: { vertical: "center" }, numFmt: MONEY, border: b(6) }],
+        [4, num(l.qty), { ...vin(14), alignment: { horizontal: "right", vertical: "center" }, border: b(4) }],
+        [5, num(l.pu), { ...vin(14), alignment: { vertical: "center" }, numFmt: MONEY, border: b(5) }],
+        [6, num(l.qty) * num(l.pu), { ...vin(14), alignment: { vertical: "center" }, numFmt: MONEY, border: b(6) }],
       ]);
       merge(r, 1, r, 2);
     });
@@ -313,10 +320,10 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
     ]);
     merge(r, 1, r, 2);
   };
-  totalRow("TOTAL EN € H.T.", totals.ht);
-  if (devis.remisePct > 0) totalRow(`Remise ${devis.remisePct} %`, -totals.remise);
-  totalRow(`TVA ${String(devis.tvaRate).replace(".", ",")} %`, totals.tva);
-  totalRow("TOTAL EN € T.T.C.", totals.ttc);
+  totalRow("TOTAL EN € H.T.", num(totals.ht));
+  if (devis.remisePct > 0) totalRow(`Remise ${devis.remisePct} %`, -num(totals.remise));
+  totalRow(`TVA ${String(devis.tvaRate).replace(".", ",")} %`, num(totals.tva));
+  totalRow("TOTAL EN € T.T.C.", num(totals.ttc));
   newRow([
     [0, " ", { border: { left: MED, bottom: MED } }],
     [1, "", { border: { bottom: MED } }],
@@ -343,7 +350,7 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws as never, "Devis");
 
-  const pageSetup = `paperSize="9" orientation="portrait" scale="60" fitToHeight="3"`;
+  const pageSetup = `paperSize="9" orientation="portrait" scale="60"`;
   const definedNames = `<definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">'Devis'!$A$1:$G$${rows.length}</definedName></definedNames>`;
   return writeWithPageSetup(wb, pageSetup, definedNames);
 }
