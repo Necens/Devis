@@ -295,7 +295,10 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
     }
   }
   empty(1, 16);
-  empty(1, 24);
+  newRow(
+    ([0, 1, 2, 3, 4, 5, 6] as const).map((col) => [col, "", { border: { bottom: MED } }]),
+    24,
+  );
 
   const rHead1 = rows.length;
   const headMid = { ...vin(16, true), alignment: { horizontal: "center", vertical: "center" } };
