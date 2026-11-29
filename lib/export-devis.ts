@@ -301,7 +301,7 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
   const headMid = { ...vin(16, true), alignment: { horizontal: "center", vertical: "center" } };
   newRow([
     [0, "Art", { ...headMid, border: { left: MED, right: THIN, top: MED } }],
-    [1, "Désignation", { ...headMid, border: { left: THIN, right: THIN, top: MED } }],
+    [1, "Désignation", { ...headMid, border: { left: THIN, right: THIN, top: MED, bottom: THIN } }],
     [3, "U", { ...headMid, border: { left: THIN, right: THIN, top: MED } }],
     [4, "Qté", { ...headMid, border: { left: THIN, right: THIN, top: MED } }],
     [5, "P.U.", { ...headMid, border: { left: THIN, right: THIN, top: MED } }],
@@ -310,8 +310,8 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
   const rHead2 = rows.length;
   newRow([
     [0, "", { border: { left: MED, right: THIN, top: THIN } }],
-    [1, "", { border: { top: THIN } }],
-    [2, "", { border: { left: THIN, top: THIN } }],
+    [1, "", { border: { left: THIN, right: THIN, top: THIN, bottom: THIN } }],
+    [2, "", { border: { left: THIN, right: THIN, top: THIN, bottom: THIN } }],
     [3, "", { border: { left: THIN, right: THIN, top: THIN } }],
     [4, "", { border: { left: THIN, right: THIN, top: THIN } }],
     [5, "", { border: { left: THIN, right: THIN, top: THIN } }],
@@ -349,7 +349,7 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
     const rTitle = newRow([
       [0, String(a.n), { ...vin(12, true), alignment: { horizontal: "center" }, border: gridBorders(0) }],
       [1, a.nom, { ...vin(12, true), alignment: { horizontal: "center" }, numFmt: "@", border: { left: THIN, right: THIN, top: THIN, bottom: THIN } }],
-      [2, "", { border: { right: THIN, bottom: THIN } }],
+      [2, "", { border: { left: THIN, right: THIN, top: THIN, bottom: THIN } }],
       [3, "", { border: { left: THIN, right: THIN, top: THIN } }],
       [4, "", { border: { left: THIN, right: THIN, top: THIN } }],
       [5, "", { border: { left: THIN, right: THIN, top: THIN } }],
@@ -360,8 +360,13 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
 
     lines.forEach((l) => {
       const isLast = l.id === lastLineId;
-      const b = (col: number): StyleSpec["border"] =>
-        isLast ? { ...gridBorders(col), bottom: MED } : gridBorders(col);
+      const b = (col: number): StyleSpec["border"] => {
+        const base =
+          col === 1 || col === 2
+            ? { left: THIN, right: THIN, top: THIN }
+            : gridBorders(col);
+        return isLast ? { ...base, bottom: MED } : base;
+      };
       const hLoc = Math.ceil((l.localisation || "").length / 15) * 13 + 5;
       const hDes = Math.ceil((l.designation || "").length / 50) * 14 + 4;
       const r = newRow([
