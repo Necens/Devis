@@ -105,9 +105,6 @@ export default function Catalog({ items, onChange, onAddToDevis }: Props) {
               <th className="num" style={{ width: 110 }}>
                 Prix HT
               </th>
-              <th className="num" style={{ width: 40 }} title="Nombre de devis d'où ce poste est relevé">
-                Nb
-              </th>
               <th className="no-print" style={{ width: 130 }}></th>
             </tr>
           </thead>
@@ -150,7 +147,7 @@ function ArticleBlock({
   return (
     <>
       <tr className="article-row">
-        <td colSpan={6}>
+        <td colSpan={5}>
           {n} — {nom}
         </td>
       </tr>
@@ -179,7 +176,6 @@ function ArticleBlock({
               style={{ textAlign: "right" }}
             />
           </td>
-          <td className="num" style={{ color: "var(--muted)" }}>{item.count ?? 1}</td>
           <td className="no-print">
             <button className="ghost" onClick={() => onAddToDevis(item)} title="Ajouter au devis en cours">
               → Devis
@@ -191,7 +187,7 @@ function ArticleBlock({
         </tr>
       ))}
       <tr>
-        <td colSpan={6} style={{ fontSize: 12, color: "var(--muted)" }}>
+        <td colSpan={5} style={{ fontSize: 12, color: "var(--muted)" }}>
           {rows.length} poste(s) — sous-total catalogue : {eur(rows.reduce((s, i) => s + i.pu, 0))} (prix unitaires cumulés)
         </td>
       </tr>
