@@ -302,6 +302,7 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
   newRow([
     [0, "Art", { ...headMid, border: { left: MED, right: THIN, top: MED } }],
     [1, "Désignation", { ...headMid, border: { left: THIN, right: THIN, top: MED, bottom: THIN } }],
+    [2, "", { border: { left: THIN, right: THIN, top: MED, bottom: THIN } }],
     [3, "U", { ...headMid, border: { left: THIN, right: THIN, top: MED } }],
     [4, "Qté", { ...headMid, border: { left: THIN, right: THIN, top: MED } }],
     [5, "P.U.", { ...headMid, border: { left: THIN, right: THIN, top: MED } }],
