@@ -24,7 +24,7 @@ export default function Chat({ catalog }: { catalog: CatalogItem[] }) {
   const catalogText = useMemo(
     () =>
       catalog
-        .map((i) => `${i.article} | ${i.localisation} | ${i.designation} | ${i.unit} | ${i.pu.toFixed(2)} €`)
+        .map((i) => `${i.article} | ${i.designation} | ${i.unit} | ${i.pu.toFixed(2)} €`)
         .join("\n"),
     [catalog],
   );

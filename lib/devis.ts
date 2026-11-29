@@ -127,7 +127,7 @@ export function catalogToText(items: CatalogItem[]): string {
   return items
     .map(
       (i) =>
-        `${i.article} | ${i.localisation} | ${i.designation} | ${i.unit} | ${i.pu.toFixed(2)} €`,
+        `${i.article} | ${i.designation} | ${i.unit} | ${i.pu.toFixed(2)} €`,
     )
     .join("\n");
 }

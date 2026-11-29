@@ -100,7 +100,6 @@ export default function Catalog({ items, onChange, onAddToDevis }: Props) {
           <thead>
             <tr>
               <th style={{ width: 40 }}>#</th>
-              <th style={{ width: 120 }}>Localisation</th>
               <th>Désignation</th>
               <th style={{ width: 70 }}>Unité</th>
               <th className="num" style={{ width: 110 }}>
@@ -151,19 +150,13 @@ function ArticleBlock({
   return (
     <>
       <tr className="article-row">
-        <td colSpan={7}>
+        <td colSpan={6}>
           {n} — {nom}
         </td>
       </tr>
       {rows.map((item, idx) => (
         <tr key={item.id}>
           <td>{idx + 1}</td>
-          <td>
-            <input
-              value={item.localisation}
-              onChange={(e) => update(item.id, { localisation: e.target.value })}
-            />
-          </td>
           <td>
             <input
               value={item.designation}
@@ -198,7 +191,7 @@ function ArticleBlock({
         </tr>
       ))}
       <tr>
-        <td colSpan={7} style={{ fontSize: 12, color: "var(--muted)" }}>
+        <td colSpan={6} style={{ fontSize: 12, color: "var(--muted)" }}>
           {rows.length} poste(s) — sous-total catalogue : {eur(rows.reduce((s, i) => s + i.pu, 0))} (prix unitaires cumulés)
         </td>
       </tr>

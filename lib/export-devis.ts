@@ -437,10 +437,10 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
 
 export async function exportCatalogToExcel(items: CatalogItem[]): Promise<void> {
   const XLSX = await loadXlsxStyled();
-  const aoa: unknown[][] = [["Article", "Localisation", "Désignation", "Unité", "PU HT", "Nb devis"]];
-  for (const i of items) aoa.push([i.article, i.localisation, i.designation, i.unit, i.pu, i.count ?? 1]);
+  const aoa: unknown[][] = [["Article", "Désignation", "Unité", "PU HT", "Nb devis"]];
+  for (const i of items) aoa.push([i.article, i.designation, i.unit, i.pu, i.count ?? 1]);
   const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws["!cols"] = [8, 16, 90, 8, 10, 9].map((wch) => ({ wch }));
+  ws["!cols"] = [8, 90, 8, 10, 9].map((wch) => ({ wch }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Base tarifaire");
   XLSX.writeFile(wb, "Base-tarifaire-Necens-Plus.xlsx");

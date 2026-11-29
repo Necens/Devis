@@ -22,7 +22,7 @@ function buildSystemPrompt(catalogSummary: string, famillesSummary: string): str
     "Postes types regroupés (famille | article | unité | PU moyen HT | nb relevés | fourniture indicative) :",
     famillesSummary,
     "",
-    "Base tarifaire détaillée (article | localisation | désignation | unité | prix HT) :",
+    "Base tarifaire détaillée (article | désignation | unité | prix HT) :",
     catalogSummary,
   ].join("\n");
 }
