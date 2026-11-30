@@ -310,6 +310,7 @@ export default function QuoteEditor({
                 <th className="num" style={{ width: 100 }}>
                   P.U. HT
                 </th>
+                <th className="num" style={{ width: 60 }}>TVA %</th>
                 <th className="num" style={{ width: 100 }}>
                   Montant
                 </th>
@@ -404,6 +405,20 @@ export default function QuoteEditor({
                             onChange={(e) => updateLine(l.id, { pu: Number(e.target.value) })}
                           />
                         </td>
+                        <td className="num">
+                          <input
+                            type="number"
+                            step="0.5"
+                            min="0"
+                            max="100"
+                            value={l.tva ?? devis.tvaRate}
+                            style={{ textAlign: "right" }}
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              updateLine(l.id, { tva: v === "" ? undefined : Number(v) });
+                            }}
+                          />
+                        </td>
                         <td className="num">{eur(l.qty * l.pu)}</td>
                         <td className="no-print" style={{ whiteSpace: "nowrap" }}>
                           <button className="ghost" onClick={() => moveLine(l.id, -1)} title="Monter">
@@ -419,7 +434,7 @@ export default function QuoteEditor({
                       </tr>
                     ))}
                     <tr className="article-row">
-                      <td colSpan={5}>Sous-total {sec.nom}</td>
+                      <td colSpan={6}>Sous-total {sec.nom}</td>
                       <td className="num">{eur(lines.reduce((s, l) => s + l.qty * l.pu, 0))}</td>
                       <td className="no-print"></td>
                     </tr>
@@ -428,7 +443,7 @@ export default function QuoteEditor({
               })}
               {devis.lines.length === 0 && (
                 <tr>
-                  <td colSpan={7} style={{ textAlign: "center", color: "var(--muted)" }}>
+                  <td colSpan={8} style={{ textAlign: "center", color: "var(--muted)" }}>
                     Aucune ligne. Ajoutez des postes depuis la base tarifaire ou ci-dessous.
                   </td>
                 </tr>
@@ -457,10 +472,12 @@ export default function QuoteEditor({
                   <td>- {eur(totals.remise)}</td>
                 </tr>
               )}
-              <tr>
-                <td>TVA {devis.tvaRate} %</td>
-                <td>{eur(totals.tva)}</td>
-              </tr>
+              {totals.tvaByRate.map((r) => (
+                <tr key={r.rate}>
+                  <td>TVA {String(r.rate).replace(".", ",")} %</td>
+                  <td>{eur(r.amount)}</td>
+                </tr>
+              ))}
               <tr className="ttc">
                 <td>Total TTC</td>
                 <td>{eur(totals.ttc)}</td>
@@ -558,7 +575,7 @@ function ReactBlock({
         onDragOver={(e) => e.preventDefault()}
         onDrop={onDrop}
       >
-        <td colSpan={7}>
+        <td colSpan={8}>
           {n} — {nom}
         </td>
       </tr>

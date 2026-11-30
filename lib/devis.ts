@@ -55,6 +55,7 @@ export type DevisLine = {
   unit: string;
   qty: number;
   pu: number;
+  tva?: number;
 };
 
 export type DevisSection = { id: string; nom: string; baseN?: number };
@@ -133,8 +134,16 @@ export function devisTotals(devis: Devis) {
   const ht = devis.lines.reduce((sum, l) => sum + l.qty * l.pu, 0);
   const remise = (ht * devis.remisePct) / 100;
   const htNet = ht - remise;
-  const tva = (htNet * devis.tvaRate) / 100;
-  return { ht, remise, htNet, tva, ttc: htNet + tva };
+  const byRate = new Map<number, number>();
+  for (const l of devis.lines) {
+    const rate = typeof l.tva === "number" && Number.isFinite(l.tva) ? l.tva : devis.tvaRate;
+    byRate.set(rate, (byRate.get(rate) ?? 0) + l.qty * l.pu);
+  }
+  const tvaByRate = [...byRate.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([rate, base]) => ({ rate, base: (base * (1 - devis.remisePct / 100)), amount: (base * (1 - devis.remisePct / 100) * rate) / 100 }));
+  const tva = tvaByRate.reduce((s, r) => s + r.amount, 0);
+  return { ht, remise, htNet, tvaByRate, tva, ttc: htNet + tva };
 }
 
 export function catalogToText(items: CatalogItem[]): string {

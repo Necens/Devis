@@ -400,7 +400,9 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
   };
   totalRow("TOTAL EN € H.T.", num(totals.ht));
   if (devis.remisePct > 0) totalRow(`Remise ${devis.remisePct} %`, -num(totals.remise));
-  totalRow(`TVA ${String(devis.tvaRate).replace(".", ",")} %`, num(totals.tva));
+  for (const r of totals.tvaByRate) {
+    totalRow(`TVA ${String(r.rate).replace(".", ",")} %`, num(r.amount));
+  }
   totalRow("TOTAL EN € T.T.C.", num(totals.ttc));
   frameRow({ l: true, r: true, b: true }, 22);
 
