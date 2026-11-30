@@ -621,7 +621,10 @@ function DesignationInput({
                     <button
                       className="ghost"
                       title="Placer dans le devis"
-                      onMouseDown={(e) => e.stopPropagation()}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
                       onClick={(e) => {
                         e.stopPropagation();
                         onPick(s);
@@ -647,7 +650,10 @@ function DesignationInput({
                     <button
                       className="ghost danger"
                       title="Supprimer de la base tarifaire"
-                      onMouseDown={(e) => e.stopPropagation()}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
                       onClick={(e) => {
                         e.stopPropagation();
                         deleteItem(s);
