@@ -273,10 +273,18 @@ export default function QuoteEditor({ devis, catalog, onChange, onSave }: Props)
                           />
                         </td>
                         <td>
-                          <input
+                          <DesignationInput
                             value={l.designation}
-                            placeholder="Désignation"
-                            onChange={(e) => updateLine(l.id, { designation: e.target.value })}
+                            article={l.article}
+                            catalog={catalog}
+                            onChange={(v) => updateLine(l.id, { designation: v })}
+                            onPick={(item) =>
+                              updateLine(l.id, {
+                                designation: item.designation,
+                                unit: item.unit,
+                                pu: item.pu,
+                              })
+                            }
                           />
                         </td>
                         <td>
@@ -451,5 +459,93 @@ function ReactBlock({
       </tr>
       {children}
     </>
+  );
+}
+
+function norm(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function DesignationInput({
+  value,
+  article,
+  catalog,
+  onChange,
+  onPick,
+}: {
+  value: string;
+  article: ArticleN;
+  catalog: CatalogItem[];
+  onChange: (v: string) => void;
+  onPick: (item: CatalogItem) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const q = norm(value);
+  const pool = q ? catalog.filter((i) => norm(i.designation).includes(q)) : catalog;
+  const sameArt = pool.filter((i) => i.article === article);
+  const suggestions = (sameArt.length > 0 ? sameArt : pool)
+    .slice()
+    .sort(
+      (a, b) =>
+        (b.count ?? 1) - (a.count ?? 1) ||
+        a.designation.localeCompare(b.designation, "fr"),
+    )
+    .slice(0, 8);
+
+  return (
+    <div className="desig-wrap">
+      <input
+        value={value}
+        placeholder="Désignation"
+        onChange={(e) => {
+          onChange(e.target.value);
+          setOpen(true);
+          setActive(0);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 120)}
+        onKeyDown={(e) => {
+          if (!open || suggestions.length === 0) return;
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            setActive((a) => Math.min(a + 1, suggestions.length - 1));
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            setActive((a) => Math.max(a - 1, 0));
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            onPick(suggestions[active]);
+            setOpen(false);
+          } else if (e.key === "Escape") {
+            setOpen(false);
+          }
+        }}
+      />
+      {open && suggestions.length > 0 && (
+        <ul className="desig-suggestions">
+          {suggestions.map((s, i) => (
+            <li
+              key={s.id}
+              className={i === active ? "active" : ""}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                onPick(s);
+                setOpen(false);
+              }}
+            >
+              <span>{s.designation}</span>
+              <span className="desig-meta">
+                {s.unit} · {s.pu.toFixed(2)} €
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
