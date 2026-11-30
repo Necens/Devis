@@ -120,6 +120,23 @@ export default function QuoteEditor({
     patch({ lines: devis.lines.filter((l) => l.id !== id) });
   }
 
+  function addLineToSection(sectionId: string) {
+    patch({
+      lines: [
+        ...devis.lines,
+        {
+          id: uid(),
+          sectionId,
+          localisation: "Général",
+          designation: "",
+          unit: "u",
+          qty: 1,
+          pu: 0,
+        },
+      ],
+    });
+  }
+
   function dropSection(targetId: string, e: React.DragEvent) {
     e.preventDefault();
     const dragId = dragIdRef.current;
@@ -329,6 +346,7 @@ export default function QuoteEditor({
                       dragIdRef.current = sec.id;
                     }}
                     onDrop={(e) => dropSection(sec.id, e)}
+                    onAddLine={() => addLineToSection(sec.id)}
                   >
                     {lines.map((l) => (
                       <tr key={l.id}>
@@ -557,6 +575,7 @@ function ReactBlock({
   children,
   onDragStart,
   onDrop,
+  onAddLine,
 }: {
   n: number;
   nom: string;
@@ -564,6 +583,7 @@ function ReactBlock({
   children: React.ReactNode;
   onDragStart: () => void;
   onDrop: (e: React.DragEvent) => void;
+  onAddLine: () => void;
 }) {
   return (
     <>
@@ -576,7 +596,22 @@ function ReactBlock({
         onDrop={onDrop}
       >
         <td colSpan={8}>
-          {n} — {nom}
+          <div className="sec-head">
+            <span>
+              {n} — {nom}
+            </span>
+            <button
+              className="ghost sec-add"
+              title="Ajouter une ligne dans cet ensemble"
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                onAddLine();
+              }}
+            >
+              ＋ ligne
+            </button>
+          </div>
         </td>
       </tr>
       {children}
