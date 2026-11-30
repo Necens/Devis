@@ -365,6 +365,42 @@ table.devis-table input:focus {
   font-size: 12px;
 }
 
+.desig-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.desig-actions button {
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.desig-edit {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+}
+
+.desig-edit input {
+  flex: 1;
+  min-width: 0;
+}
+
+.desig-edit .desig-edit-unit {
+  flex: 0 0 60px;
+}
+
+.desig-edit .desig-edit-pu {
+  flex: 0 0 90px;
+}
+
+.desig-suggestions li.editing {
+  background: var(--accent-soft);
+}
+
 @media print {
   @page {
     size: A4 portrait;

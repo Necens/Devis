@@ -21,9 +21,10 @@ type Props = {
   catalog: CatalogItem[];
   onChange: (devis: Devis) => void;
   onSave: () => void;
+  onCatalogChange: (items: CatalogItem[]) => void;
 };
 
-export default function QuoteEditor({ devis, catalog, onChange, onSave }: Props) {
+export default function QuoteEditor({ devis, catalog, onChange, onSave, onCatalogChange }: Props) {
   const totals = devisTotals(devis);
   const [exporting, setExporting] = useState(false);
 
@@ -278,6 +279,7 @@ export default function QuoteEditor({ devis, catalog, onChange, onSave }: Props)
                             article={l.article}
                             catalog={catalog}
                             onChange={(v) => updateLine(l.id, { designation: v })}
+                            onCatalogChange={onCatalogChange}
                             onPick={(item) =>
                               updateLine(l.id, {
                                 designation: item.designation,
@@ -476,15 +478,19 @@ function DesignationInput({
   catalog,
   onChange,
   onPick,
+  onCatalogChange,
 }: {
   value: string;
   article: ArticleN;
   catalog: CatalogItem[];
   onChange: (v: string) => void;
   onPick: (item: CatalogItem) => void;
+  onCatalogChange: (items: CatalogItem[]) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{ designation: string; unit: string; pu: string } | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
   const q = norm(value);
   const pool = q ? catalog.filter((i) => norm(i.designation).includes(q)) : catalog;
@@ -502,8 +508,40 @@ function DesignationInput({
     el?.scrollIntoView({ block: "nearest" });
   }, [active, open]);
 
+  function openEdit(item: CatalogItem) {
+    setEditingId(item.id);
+    setDraft({ designation: item.designation, unit: item.unit, pu: String(item.pu) });
+  }
+  function saveEdit() {
+    if (!editingId || !draft) return;
+    const pu = Number(draft.pu.replace(",", "."));
+    onCatalogChange(
+      catalog.map((i) =>
+        i.id === editingId
+          ? { ...i, designation: draft.designation, unit: draft.unit, pu: Number.isFinite(pu) ? pu : i.pu }
+          : i,
+      ),
+    );
+    setEditingId(null);
+    setDraft(null);
+  }
+  function cancelEdit() {
+    setEditingId(null);
+    setDraft(null);
+  }
+  function deleteItem(item: CatalogItem) {
+    if (!window.confirm(`Supprimer ce poste de la base tarifaire ?\n\n${item.designation}`)) return;
+    onCatalogChange(catalog.filter((i) => i.id !== item.id));
+    if (editingId === item.id) cancelEdit();
+  }
+
   return (
-    <div className="desig-wrap">
+    <div
+      className="desig-wrap"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false);
+      }}
+    >
       <input
         value={value}
         placeholder="Désignation"
@@ -513,8 +551,8 @@ function DesignationInput({
           setActive(0);
         }}
         onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 120)}
         onKeyDown={(e) => {
+          if (editingId) return;
           if (!open || suggestions.length === 0) return;
           if (e.key === "ArrowDown") {
             e.preventDefault();
@@ -524,8 +562,11 @@ function DesignationInput({
             setActive((a) => Math.max(a - 1, 0));
           } else if (e.key === "Enter") {
             e.preventDefault();
-            onPick(suggestions[active]);
-            setOpen(false);
+            const s = suggestions[active];
+            if (s) {
+              onPick(s);
+              setOpen(false);
+            }
           } else if (e.key === "Escape") {
             setOpen(false);
           }
@@ -536,17 +577,87 @@ function DesignationInput({
           {suggestions.map((s, i) => (
             <li
               key={s.id}
-              className={i === active ? "active" : ""}
+              className={`${i === active ? "active" : ""} ${editingId === s.id ? "editing" : ""}`}
               onMouseDown={(e) => {
+                if (editingId === s.id) return;
                 e.preventDefault();
                 onPick(s);
                 setOpen(false);
               }}
             >
-              <span>{s.designation}</span>
-              <span className="desig-meta">
-                - {s.unit} · {s.pu.toFixed(2)} €
-              </span>
+              {editingId === s.id && draft ? (
+                <div className="desig-edit" onMouseDown={(e) => e.stopPropagation()}>
+                  <input
+                    value={draft.designation}
+                    onChange={(e) => setDraft({ ...draft, designation: e.target.value })}
+                  />
+                  <input
+                    className="desig-edit-unit"
+                    value={draft.unit}
+                    onChange={(e) => setDraft({ ...draft, unit: e.target.value })}
+                  />
+                  <input
+                    className="desig-edit-pu"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={draft.pu}
+                    onChange={(e) => setDraft({ ...draft, pu: e.target.value })}
+                  />
+                  <button className="primary" onMouseDown={(e) => e.preventDefault()} onClick={saveEdit}>
+                    Enregistrer
+                  </button>
+                  <button className="ghost" onMouseDown={(e) => e.preventDefault()} onClick={cancelEdit}>
+                    Annuler
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <span>{s.designation}</span>
+                  <span className="desig-meta">
+                    - {s.unit} · {s.pu.toFixed(2)} €
+                  </span>
+                  <span className="desig-actions">
+                    <button
+                      className="ghost"
+                      title="Placer dans le devis"
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onPick(s);
+                        setOpen(false);
+                      }}
+                    >
+                      ＋
+                    </button>
+                    <button
+                      className="ghost"
+                      title="Modifier dans la base tarifaire"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openEdit(s);
+                      }}
+                    >
+                      ✎
+                    </button>
+                    <button
+                      className="ghost danger"
+                      title="Supprimer de la base tarifaire"
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        deleteItem(s);
+                      }}
+                    >
+                      ✕
+                    </button>
+                  </span>
+                </>
+              )}
             </li>
           ))}
         </ul>

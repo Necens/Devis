@@ -104,7 +104,13 @@ export default function Home() {
       </nav>
 
       {!hydrated ? null : tab === "devis" ? (
-        <QuoteEditor devis={devis} catalog={catalog} onChange={setDevis} onSave={saveDevis} />
+        <QuoteEditor
+          devis={devis}
+          catalog={catalog}
+          onChange={setDevis}
+          onSave={saveDevis}
+          onCatalogChange={setCatalog}
+        />
       ) : tab === "familles" ? (
         <Familles
           catalog={catalog}
