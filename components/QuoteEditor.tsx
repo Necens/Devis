@@ -610,8 +610,14 @@ function ReactBlock({
               <input
                 className="sec-rename"
                 autoFocus
+                draggable={false}
                 value={draft}
                 onMouseDown={(e) => e.stopPropagation()}
+                onDragStart={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+                onDoubleClick={(e) => e.stopPropagation()}
                 onChange={(e) => setDraft(e.target.value)}
                 onBlur={() => {
                   const v = draft.trim();
@@ -628,7 +634,11 @@ function ReactBlock({
               />
             ) : (
               <span
-                onDoubleClick={() => {
+                draggable={false}
+                onDragStart={(e) => e.stopPropagation()}
+                onMouseDown={(e) => e.stopPropagation()}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
                   setDraft(nom);
                   setRenaming(true);
                 }}
