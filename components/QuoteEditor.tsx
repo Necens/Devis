@@ -19,12 +19,22 @@ import { LOGO_NECENS_B64 } from "@/lib/logo-necens";
 type Props = {
   devis: Devis;
   catalog: CatalogItem[];
+  localisations: string[];
   onChange: (devis: Devis) => void;
   onSave: () => void;
   onCatalogChange: (items: CatalogItem[]) => void;
+  onLocalisationsChange: (items: string[]) => void;
 };
 
-export default function QuoteEditor({ devis, catalog, onChange, onSave, onCatalogChange }: Props) {
+export default function QuoteEditor({
+  devis,
+  catalog,
+  localisations,
+  onChange,
+  onSave,
+  onCatalogChange,
+  onLocalisationsChange,
+}: Props) {
   const totals = devisTotals(devis);
   const [exporting, setExporting] = useState(false);
 
@@ -268,10 +278,35 @@ export default function QuoteEditor({ devis, catalog, onChange, onSave, onCatalo
                     {lines.map((l) => (
                       <tr key={l.id}>
                         <td>
-                          <input
+                          <select
                             value={l.localisation}
-                            onChange={(e) => updateLine(l.id, { localisation: e.target.value })}
-                          />
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              if (v === "__add__") {
+                                const name = window.prompt("Nouvelle pièce :", "");
+                                const n = (name ?? "").trim();
+                                if (n) {
+                                  onLocalisationsChange(
+                                    localisations.includes(n) ? localisations : [...localisations, n],
+                                  );
+                                  updateLine(l.id, { localisation: n });
+                                }
+                                return;
+                              }
+                              updateLine(l.id, { localisation: v });
+                            }}
+                          >
+                            <option value="">—</option>
+                            {l.localisation && !localisations.includes(l.localisation) ? (
+                              <option value={l.localisation}>{l.localisation}</option>
+                            ) : null}
+                            {localisations.map((p) => (
+                              <option key={p} value={p}>
+                                {p}
+                              </option>
+                            ))}
+                            <option value="__add__">＋ Nouvelle pièce…</option>
+                          </select>
                         </td>
                         <td>
                           <DesignationInput

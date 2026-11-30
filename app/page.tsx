@@ -5,14 +5,17 @@ import Catalog from "@/components/Catalog";
 import Chat from "@/components/Chat";
 import Familles from "@/components/Familles";
 import History from "@/components/History";
+import Localisations from "@/components/Localisations";
 import QuoteEditor from "@/components/QuoteEditor";
 import { catalogToText, emptyDevis, uid, newNumero, type CatalogItem, type Devis } from "@/lib/devis";
 import { seedCatalog } from "@/lib/catalog-seed";
+import { LOCALISATIONS_SEED } from "@/lib/localisations";
 
-type Tab = "devis" | "familles" | "catalog" | "history" | "chat";
+type Tab = "devis" | "familles" | "catalog" | "pieces" | "history" | "chat";
 
 const LS_CATALOG = "necens-catalog";
 const LS_HISTORY = "necens-history";
+const LS_LOCALISATIONS = "necens-localisations";
 
 function load<T>(key: string, fallback: T): T {
   if (typeof window === "undefined") return fallback;
@@ -30,10 +33,12 @@ export default function Home() {
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [devis, setDevis] = useState<Devis>(emptyDevis);
   const [history, setHistory] = useState<Devis[]>([]);
+  const [localisations, setLocalisations] = useState<string[]>([]);
 
   useEffect(() => {
     setCatalog(load<CatalogItem[]>(LS_CATALOG, seedCatalog()));
     setHistory(load<Devis[]>(LS_HISTORY, []));
+    setLocalisations(load<string[]>(LS_LOCALISATIONS, LOCALISATIONS_SEED));
     setHydrated(true);
   }, []);
 
@@ -44,6 +49,10 @@ export default function Home() {
   useEffect(() => {
     if (hydrated) window.localStorage.setItem(LS_HISTORY, JSON.stringify(history));
   }, [history, hydrated]);
+
+  useEffect(() => {
+    if (hydrated) window.localStorage.setItem(LS_LOCALISATIONS, JSON.stringify(localisations));
+  }, [localisations, hydrated]);
 
   const catalogText = useMemo(() => catalogToText(catalog), [catalog]);
 
@@ -95,6 +104,9 @@ export default function Home() {
         <button className={tab === "catalog" ? "active" : ""} onClick={() => setTab("catalog")}>
           Base tarifaire ({catalog.length})
         </button>
+        <button className={tab === "pieces" ? "active" : ""} onClick={() => setTab("pieces")}>
+          Pièces ({localisations.length})
+        </button>
         <button className={tab === "history" ? "active" : ""} onClick={() => setTab("history")}>
           Historique ({history.length})
         </button>
@@ -107,9 +119,11 @@ export default function Home() {
         <QuoteEditor
           devis={devis}
           catalog={catalog}
+          localisations={localisations}
           onChange={setDevis}
           onSave={saveDevis}
           onCatalogChange={setCatalog}
+          onLocalisationsChange={setLocalisations}
         />
       ) : tab === "familles" ? (
         <Familles
@@ -141,6 +155,8 @@ export default function Home() {
             setTab("devis");
           }}
         />
+      ) : tab === "pieces" ? (
+        <Localisations items={localisations} onChange={setLocalisations} />
       ) : tab === "history" ? (
         <History
           devisList={history}
