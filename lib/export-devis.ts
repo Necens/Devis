@@ -344,7 +344,11 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
 
   gridRow(MED);
 
-  const sections = [...ARTICLES.map((a) => ({ n: a.n as number, nom: a.nom })), ...(devis.sections ?? [])];
+  const sectionsById = new Map<number, { n: number; nom: string }>();
+  for (const a of [...ARTICLES.map((a) => ({ n: a.n as number, nom: a.nom })), ...(devis.sections ?? [])]) {
+    sectionsById.set(a.n, a);
+  }
+  const sections = [...sectionsById.values()].sort((x, y) => x.n - y.n);
   const blocks = sections.map((a) => ({ a, lines: devis.lines.filter((l) => l.article === a.n) })).filter(
     (b) => b.lines.length > 0,
   );

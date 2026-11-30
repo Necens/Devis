@@ -36,10 +36,13 @@ export default function QuoteEditor({
   onLocalisationsChange = () => {},
 }: Props) {
   const totals = devisTotals(devis);
-  const allSections = [
-    ...ARTICLES.map((a) => ({ n: a.n as number, nom: a.nom })),
-    ...(devis.sections ?? []),
-  ];
+  const allSections = (() => {
+    const byN = new Map<number, { n: number; nom: string }>();
+    for (const a of [...ARTICLES.map((a) => ({ n: a.n as number, nom: a.nom })), ...(devis.sections ?? [])]) {
+      byN.set(a.n, a);
+    }
+    return [...byN.values()].sort((x, y) => x.n - y.n);
+  })();
   const [exporting, setExporting] = useState(false);
 
   async function exportExcel() {
@@ -90,7 +93,11 @@ export default function QuoteEditor({
     const name = window.prompt("Nom de l'ensemble :", "");
     const n = (name ?? "").trim();
     if (!n) return;
-    const nextN = Math.max(6, ...(devis.sections ?? []).map((s) => s.n)) + 1;
+    const usedNs = [
+      ...devis.lines.map((l) => l.article),
+      ...(devis.sections ?? []).map((s) => s.n),
+    ];
+    const nextN = (usedNs.length > 0 ? Math.max(...usedNs) : 0) + 1;
     patch({
       sections: [...(devis.sections ?? []), { n: nextN, nom: n.toUpperCase() } as DevisSection],
       lines: [
