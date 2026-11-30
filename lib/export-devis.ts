@@ -1,4 +1,4 @@
-import { ARTICLES, COMPANY, FOOTER, articleSubtotal, devisTotals, type CatalogItem, type Devis } from "./devis";
+import { ARTICLES, COMPANY, FOOTER, sectionSubtotal, devisTotals, type CatalogItem, type Devis } from "./devis";
 import { LOGO_NECENS_B64 } from "./logo-necens";
 
 type Border = { style: string; color?: { rgb: string } };
@@ -344,25 +344,20 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
 
   gridRow(MED);
 
-  const sectionsById = new Map<number, { n: number; nom: string }>();
-  for (const a of [...ARTICLES.map((a) => ({ n: a.n as number, nom: a.nom })), ...(devis.sections ?? [])]) {
-    sectionsById.set(a.n, a);
-  }
-  const sections = [...sectionsById.values()].sort((x, y) => x.n - y.n);
-  const blocks = sections.map((a) => ({ a, lines: devis.lines.filter((l) => l.article === a.n) })).filter(
-    (b) => b.lines.length > 0,
-  );
+  const blocks = (devis.sections ?? ARTICLES.map((a) => ({ id: `a${a.n}`, nom: a.nom, baseN: a.n })))
+    .map((s) => ({ nom: s.nom, lines: devis.lines.filter((l) => l.sectionId === s.id) }))
+    .filter((b) => b.lines.length > 0);
   const lastLineId = blocks.length > 0 ? blocks[blocks.length - 1].lines[blocks[blocks.length - 1].lines.length - 1].id : null;
 
-  blocks.forEach(({ a, lines }, bi) => {
+  blocks.forEach(({ nom, lines }, bi) => {
     const rTitle = newRow([
-      [0, String(a.n), { ...vin(12, true), alignment: { horizontal: "center" }, border: gridBorders(0) }],
-      [1, a.nom, { ...vin(12, true), alignment: { horizontal: "center" }, numFmt: "@", border: { left: THIN, right: THIN, top: THIN, bottom: THIN } }],
+      [0, String(bi + 1), { ...vin(12, true), alignment: { horizontal: "center" }, border: gridBorders(0) }],
+      [1, nom, { ...vin(12, true), alignment: { horizontal: "center" }, numFmt: "@", border: { left: THIN, right: THIN, top: THIN, bottom: THIN } }],
       [2, "", { border: { left: THIN, right: THIN, top: THIN, bottom: THIN } }],
       [3, "", { border: { left: THIN, right: THIN, top: THIN } }],
       [4, "", { border: { left: THIN, right: THIN, top: THIN } }],
       [5, "", { border: { left: THIN, right: THIN, top: THIN } }],
-      [6, num(articleSubtotal(devis.lines, a.n)), { ...vin(16, true), alignment: { horizontal: "right" }, numFmt: MONEY, border: { left: THIN, right: MED, top: THIN } }],
+      [6, num(sectionSubtotal(lines)), { ...vin(16, true), alignment: { horizontal: "right" }, numFmt: MONEY, border: { left: THIN, right: MED, top: THIN } }],
     ], 21);
     merge(rTitle, 1, rTitle, 2);
     gridRow();

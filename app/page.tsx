@@ -7,7 +7,7 @@ import Familles from "@/components/Familles";
 import History from "@/components/History";
 import Localisations from "@/components/Localisations";
 import QuoteEditor from "@/components/QuoteEditor";
-import { catalogToText, emptyDevis, uid, newNumero, type CatalogItem, type Devis } from "@/lib/devis";
+import { catalogToText, emptyDevis, fixedSectionId, normalizeDevis, uid, newNumero, type CatalogItem, type Devis } from "@/lib/devis";
 import { seedCatalog } from "@/lib/catalog-seed";
 import { LOCALISATIONS_SEED } from "@/lib/localisations";
 
@@ -37,7 +37,7 @@ export default function Home() {
 
   useEffect(() => {
     setCatalog(load<CatalogItem[]>(LS_CATALOG, seedCatalog()));
-    setHistory(load<Devis[]>(LS_HISTORY, []));
+    setHistory(load<Devis[]>(LS_HISTORY, []).map(normalizeDevis));
     setLocalisations(load<string[]>(LS_LOCALISATIONS, LOCALISATIONS_SEED));
     setHydrated(true);
   }, []);
@@ -63,7 +63,7 @@ export default function Home() {
   }
 
   function openDevis(d: Devis) {
-    setDevis(d);
+    setDevis(normalizeDevis(d));
     setTab("devis");
   }
 
@@ -137,7 +137,16 @@ export default function Home() {
         <Familles
           catalog={catalog}
           onAddLine={(line) =>
-            setDevis((prev) => ({ ...prev, lines: [...prev.lines, { ...line, id: uid() }] }))
+            setDevis((prev) => {
+              const dv = normalizeDevis(prev);
+              return {
+                ...dv,
+                lines: [
+                  ...dv.lines,
+                  { ...line, id: uid(), sectionId: fixedSectionId(line.article ?? 1) },
+                ],
+              };
+            })
           }
         />
       ) : tab === "catalog" ? (
@@ -151,7 +160,7 @@ export default function Home() {
                 ...prev.lines,
                 {
                   id: uid(),
-                  article: item.article,
+                  sectionId: fixedSectionId(item.article),
                   localisation: item.localisation,
                   designation: item.designation,
                   unit: item.unit,

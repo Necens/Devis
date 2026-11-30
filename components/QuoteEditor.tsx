@@ -7,6 +7,7 @@ import {
   FOOTER,
   devisTotals,
   eur,
+  fixedSectionId,
   uid,
   type CatalogItem,
   type Devis,
@@ -36,13 +37,10 @@ export default function QuoteEditor({
   onLocalisationsChange = () => {},
 }: Props) {
   const totals = devisTotals(devis);
-  const allSections = (() => {
-    const byN = new Map<number, { n: number; nom: string }>();
-    for (const a of [...ARTICLES.map((a) => ({ n: a.n as number, nom: a.nom })), ...(devis.sections ?? [])]) {
-      byN.set(a.n, a);
-    }
-    return [...byN.values()].sort((x, y) => x.n - y.n);
-  })();
+  const displayedSections = (devis.sections ?? [])
+    .map((s) => ({ sec: s, lines: devis.lines.filter((l) => l.sectionId === s.id) }))
+    .filter((b) => b.lines.length > 0);
+  const dragIdRef = useRef<string | null>(null);
   const [exporting, setExporting] = useState(false);
 
   async function exportExcel() {
@@ -62,7 +60,7 @@ export default function QuoteEditor({
   function addFromCatalog(item: CatalogItem) {
     const line: DevisLine = {
       id: uid(),
-      article: item.article,
+      sectionId: fixedSectionId(item.article),
       localisation: item.localisation,
       designation: item.designation,
       unit: item.unit,
@@ -72,13 +70,16 @@ export default function QuoteEditor({
     patch({ lines: [...devis.lines, line] });
   }
 
-  function addFreeLine(article: number) {
+  function addFreeLine(baseN: number) {
     patch({
+      sections: (devis.sections ?? []).some((s) => s.id === fixedSectionId(baseN))
+        ? devis.sections
+        : [...(devis.sections ?? []), { id: fixedSectionId(baseN), nom: ARTICLES[baseN - 1].nom, baseN }],
       lines: [
         ...devis.lines,
         {
           id: uid(),
-          article,
+          sectionId: fixedSectionId(baseN),
           localisation: "Général",
           designation: "",
           unit: "u",
@@ -93,16 +94,20 @@ export default function QuoteEditor({
     const name = window.prompt("Nom de l'ensemble :", "");
     const n = (name ?? "").trim();
     if (!n) return;
-    const usedNs = [
-      ...devis.lines.map((l) => l.article),
-      ...(devis.sections ?? []).map((s) => s.n),
-    ];
-    const nextN = (usedNs.length > 0 ? Math.max(...usedNs) : 0) + 1;
+    const secId = `c${Date.now().toString(36)}`;
     patch({
-      sections: [...(devis.sections ?? []), { n: nextN, nom: n.toUpperCase() } as DevisSection],
+      sections: [...(devis.sections ?? []), { id: secId, nom: n.toUpperCase() } as DevisSection],
       lines: [
         ...devis.lines,
-        { id: uid(), article: nextN, localisation: "Général", designation: "", unit: "u", qty: 1, pu: 0 },
+        {
+          id: uid(),
+          sectionId: secId,
+          localisation: "Général",
+          designation: "",
+          unit: "u",
+          qty: 1,
+          pu: 0,
+        },
       ],
     });
   }
@@ -113,6 +118,23 @@ export default function QuoteEditor({
 
   function removeLine(id: string) {
     patch({ lines: devis.lines.filter((l) => l.id !== id) });
+  }
+
+  function dropSection(targetId: string, e: React.DragEvent) {
+    e.preventDefault();
+    const dragId = dragIdRef.current;
+    dragIdRef.current = null;
+    if (!dragId || dragId === targetId) return;
+    const sections = [...(devis.sections ?? [])];
+    const from = sections.findIndex((s) => s.id === dragId);
+    if (from < 0) return;
+    const [moved] = sections.splice(from, 1);
+    const to = sections.findIndex((s) => s.id === targetId);
+    if (to < 0) return;
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const before = e.clientY < rect.top + rect.height / 2;
+    sections.splice(before ? to : to + 1, 0, moved);
+    patch({ sections });
   }
 
   function moveLine(id: string, dir: -1 | 1) {
@@ -295,11 +317,18 @@ export default function QuoteEditor({
               </tr>
             </thead>
             <tbody>
-              {allSections.map((a) => {
-                const lines = devis.lines.filter((l) => l.article === a.n);
-                if (lines.length === 0) return null;
+              {displayedSections.map(({ sec, lines }, si) => {
                 return (
-                  <ReactBlock key={a.n} n={a.n} nom={a.nom} lines={lines}>
+                  <ReactBlock
+                    key={sec.id}
+                    n={si + 1}
+                    nom={sec.nom}
+                    lines={lines}
+                    onDragStart={() => {
+                      dragIdRef.current = sec.id;
+                    }}
+                    onDrop={(e) => dropSection(sec.id, e)}
+                  >
                     {lines.map((l) => (
                       <tr key={l.id}>
                         <td>
@@ -336,7 +365,7 @@ export default function QuoteEditor({
                         <td>
                           <DesignationInput
                             value={l.designation}
-                            article={l.article}
+                            article={sec.baseN ?? 0}
                             catalog={catalog}
                             onChange={(v) => updateLine(l.id, { designation: v })}
                             onCatalogChange={onCatalogChange}
@@ -390,7 +419,7 @@ export default function QuoteEditor({
                       </tr>
                     ))}
                     <tr className="article-row">
-                      <td colSpan={5}>Sous-total {a.nom}</td>
+                      <td colSpan={5}>Sous-total {sec.nom}</td>
                       <td className="num">{eur(lines.reduce((s, l) => s + l.qty * l.pu, 0))}</td>
                       <td className="no-print"></td>
                     </tr>
@@ -472,7 +501,7 @@ export default function QuoteEditor({
               </option>
             ))}
           </select>
-          {allSections.map((a) => (
+          {ARTICLES.map((a) => (
             <button key={a.n} className="ghost" onClick={() => addFreeLine(a.n)}>
               + {a.nom}
             </button>
@@ -509,15 +538,26 @@ function ReactBlock({
   n,
   nom,
   children,
+  onDragStart,
+  onDrop,
 }: {
   n: number;
   nom: string;
   lines: DevisLine[];
   children: React.ReactNode;
+  onDragStart: () => void;
+  onDrop: (e: React.DragEvent) => void;
 }) {
   return (
     <>
-      <tr className="article-row">
+      <tr
+        className="article-row"
+        draggable
+        title="Glisser pour déplacer cet ensemble"
+        onDragStart={onDragStart}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={onDrop}
+      >
         <td colSpan={7}>
           {n} — {nom}
         </td>

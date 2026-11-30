@@ -1,12 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ARTICLES, eur, type ArticleN, type CatalogItem, type DevisLine } from "@/lib/devis";
+import { ARTICLES, eur, type ArticleN, type CatalogItem, type NewLineInput } from "@/lib/devis";
 import { buildFamillesStats, type FamilleStats } from "@/lib/familles";
 
 type Props = {
   catalog: CatalogItem[];
-  onAddLine: (line: Omit<DevisLine, "id">) => void;
+  onAddLine: (line: NewLineInput) => void;
 };
 
 export default function Familles({ catalog, onAddLine }: Props) {

@@ -48,7 +48,8 @@ export const FOOTER = {
 
 export type DevisLine = {
   id: string;
-  article: number;
+  sectionId: string;
+  article?: number;
   localisation: string;
   designation: string;
   unit: string;
@@ -56,7 +57,9 @@ export type DevisLine = {
   pu: number;
 };
 
-export type DevisSection = { n: number; nom: string };
+export type DevisSection = { id: string; nom: string; baseN?: number };
+
+export type NewLineInput = Omit<DevisLine, "id" | "sectionId"> & { article?: number };
 
 export type Devis = {
   id: string;
@@ -115,17 +118,15 @@ export function emptyDevis(existing: string[] = []): Devis {
     ville: "",
     complement: "",
     lines: [],
-    sections: [],
+    sections: ARTICLES.map((a) => ({ id: `a${a.n}`, nom: a.nom, baseN: a.n })),
     remisePct: 0,
     tvaRate: 10,
     notes: "",
   };
 }
 
-export function articleSubtotal(lines: DevisLine[], article: number): number {
-  return lines
-    .filter((l) => l.article === article)
-    .reduce((sum, l) => sum + l.qty * l.pu, 0);
+export function sectionSubtotal(lines: DevisLine[]): number {
+  return lines.reduce((sum, l) => sum + l.qty * l.pu, 0);
 }
 
 export function devisTotals(devis: Devis) {
@@ -143,4 +144,33 @@ export function catalogToText(items: CatalogItem[]): string {
         `${i.article} | ${i.designation} | ${i.unit} | ${i.pu.toFixed(2)} €`,
     )
     .join("\n");
+}
+
+export function normalizeDevis(d: Devis): Devis {
+  const lines = (d.lines ?? []).map((l) => ({ ...l }));
+  const sectionsOk =
+    Array.isArray(d.sections) && d.sections.length > 0 && lines.every((l) => typeof l.sectionId === "string" && l.sectionId);
+  if (sectionsOk) return d;
+  const sections: DevisSection[] = ARTICLES.map((a) => ({ id: `a${a.n}`, nom: a.nom, baseN: a.n }));
+  const legacy = (d.sections ?? []) as Array<{ n?: number; nom?: string }>;
+  const customMap = new Map<number, string>();
+  for (const s of legacy) {
+    const n = s.n ?? 0;
+    if (n > 6) {
+      const id = `c${n}`;
+      customMap.set(n, id);
+      if (!sections.some((x) => x.id === id)) sections.push({ id, nom: s.nom ?? `ENSEMBLE ${n}` });
+    }
+  }
+  for (const l of lines) {
+    if (!l.sectionId) {
+      const n = l.article ?? 1;
+      l.sectionId = customMap.get(n) ?? `a${n <= 6 ? n : 6}`;
+    }
+  }
+  return { ...d, sections, lines };
+}
+
+export function fixedSectionId(baseN: number): string {
+  return `a${baseN}`;
 }
