@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ARTICLES,
   COMPANY,
@@ -485,6 +485,7 @@ function DesignationInput({
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const listRef = useRef<HTMLUListElement | null>(null);
   const q = norm(value);
   const pool = q ? catalog.filter((i) => norm(i.designation).includes(q)) : catalog;
   const sameArt = pool.filter((i) => i.article === article);
@@ -494,8 +495,12 @@ function DesignationInput({
       (a, b) =>
         (b.count ?? 1) - (a.count ?? 1) ||
         a.designation.localeCompare(b.designation, "fr"),
-    )
-    .slice(0, 8);
+    );
+
+  useEffect(() => {
+    const el = listRef.current?.querySelector("li.active");
+    el?.scrollIntoView({ block: "nearest" });
+  }, [active, open]);
 
   return (
     <div className="desig-wrap">
@@ -527,7 +532,7 @@ function DesignationInput({
         }}
       />
       {open && suggestions.length > 0 && (
-        <ul className="desig-suggestions">
+        <ul className="desig-suggestions" ref={listRef}>
           {suggestions.map((s, i) => (
             <li
               key={s.id}
