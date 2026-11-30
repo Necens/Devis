@@ -344,7 +344,8 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
 
   gridRow(MED);
 
-  const blocks = ARTICLES.map((a) => ({ a, lines: devis.lines.filter((l) => l.article === a.n) })).filter(
+  const sections = [...ARTICLES.map((a) => ({ n: a.n as number, nom: a.nom })), ...(devis.sections ?? [])];
+  const blocks = sections.map((a) => ({ a, lines: devis.lines.filter((l) => l.article === a.n) })).filter(
     (b) => b.lines.length > 0,
   );
   const lastLineId = blocks.length > 0 ? blocks[blocks.length - 1].lines[blocks[blocks.length - 1].lines.length - 1].id : null;

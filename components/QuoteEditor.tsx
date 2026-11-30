@@ -8,10 +8,10 @@ import {
   devisTotals,
   eur,
   uid,
-  type ArticleN,
   type CatalogItem,
   type Devis,
   type DevisLine,
+  type DevisSection,
 } from "@/lib/devis";
 import { exportDevisToExcel } from "@/lib/export-devis";
 import { LOGO_NECENS_B64 } from "@/lib/logo-necens";
@@ -36,6 +36,10 @@ export default function QuoteEditor({
   onLocalisationsChange = () => {},
 }: Props) {
   const totals = devisTotals(devis);
+  const allSections = [
+    ...ARTICLES.map((a) => ({ n: a.n as number, nom: a.nom })),
+    ...(devis.sections ?? []),
+  ];
   const [exporting, setExporting] = useState(false);
 
   async function exportExcel() {
@@ -65,7 +69,7 @@ export default function QuoteEditor({
     patch({ lines: [...devis.lines, line] });
   }
 
-  function addFreeLine(article: ArticleN) {
+  function addFreeLine(article: number) {
     patch({
       lines: [
         ...devis.lines,
@@ -78,6 +82,20 @@ export default function QuoteEditor({
           qty: 1,
           pu: 0,
         },
+      ],
+    });
+  }
+
+  function addSection() {
+    const name = window.prompt("Nom de l'ensemble :", "");
+    const n = (name ?? "").trim();
+    if (!n) return;
+    const nextN = Math.max(6, ...(devis.sections ?? []).map((s) => s.n)) + 1;
+    patch({
+      sections: [...(devis.sections ?? []), { n: nextN, nom: n.toUpperCase() } as DevisSection],
+      lines: [
+        ...devis.lines,
+        { id: uid(), article: nextN, localisation: "Général", designation: "", unit: "u", qty: 1, pu: 0 },
       ],
     });
   }
@@ -270,7 +288,7 @@ export default function QuoteEditor({
               </tr>
             </thead>
             <tbody>
-              {ARTICLES.map((a) => {
+              {allSections.map((a) => {
                 const lines = devis.lines.filter((l) => l.article === a.n);
                 if (lines.length === 0) return null;
                 return (
@@ -447,11 +465,14 @@ export default function QuoteEditor({
               </option>
             ))}
           </select>
-          {ARTICLES.map((a) => (
+          {allSections.map((a) => (
             <button key={a.n} className="ghost" onClick={() => addFreeLine(a.n)}>
-              + Ligne {a.n}
+              + {a.nom}
             </button>
           ))}
+          <button className="ghost" onClick={addSection} title="Créer un ensemble avec un nom libre">
+            ＋ Ensemble libre…
+          </button>
         </div>
         <div style={{ marginTop: 10 }}>
           <label style={{ fontSize: 12, color: "var(--muted)" }}>Notes / réserves</label>
@@ -482,7 +503,7 @@ function ReactBlock({
   nom,
   children,
 }: {
-  n: ArticleN;
+  n: number;
   nom: string;
   lines: DevisLine[];
   children: React.ReactNode;
@@ -516,7 +537,7 @@ function DesignationInput({
   onCatalogChange,
 }: {
   value: string;
-  article: ArticleN;
+  article: number;
   catalog: CatalogItem[];
   onChange: (v: string) => void;
   onPick: (item: CatalogItem) => void;

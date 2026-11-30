@@ -48,13 +48,15 @@ export const FOOTER = {
 
 export type DevisLine = {
   id: string;
-  article: ArticleN;
+  article: number;
   localisation: string;
   designation: string;
   unit: string;
   qty: number;
   pu: number;
 };
+
+export type DevisSection = { n: number; nom: string };
 
 export type Devis = {
   id: string;
@@ -67,6 +69,7 @@ export type Devis = {
   ville?: string;
   complement: string;
   lines: DevisLine[];
+  sections?: DevisSection[];
   remisePct: number;
   tvaRate: number;
   notes: string;
@@ -112,13 +115,14 @@ export function emptyDevis(existing: string[] = []): Devis {
     ville: "",
     complement: "",
     lines: [],
+    sections: [],
     remisePct: 0,
     tvaRate: 10,
     notes: "",
   };
 }
 
-export function articleSubtotal(lines: DevisLine[], article: ArticleN): number {
+export function articleSubtotal(lines: DevisLine[], article: number): number {
   return lines
     .filter((l) => l.article === article)
     .reduce((sum, l) => sum + l.qty * l.pu, 0);
