@@ -157,14 +157,33 @@ table.devis-table tr.article-row td {
   gap: 10px;
 }
 
-.sec-head .sec-add {
+.sec-head .sec-tools {
   margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+
+.sec-head .sec-add {
   padding: 1px 10px;
   font-size: 12px;
 }
 
+.sec-head input.sec-rename {
+  border: 1px solid var(--accent);
+  background: #fff;
+  padding: 2px 8px;
+  font-weight: 600;
+  min-width: 260px;
+}
+
+.sec-head input.sec-rename:focus {
+  outline: none;
+  background: #fff;
+}
+
 @media print {
-  .sec-head .sec-add {
+  .sec-head .sec-add,
+  .sec-head input.sec-rename {
     display: none !important;
   }
 }

@@ -137,6 +137,10 @@ export default function QuoteEditor({
     });
   }
 
+  function renameSection(id: string, nom: string) {
+    patch({ sections: (devis.sections ?? []).map((s) => (s.id === id ? { ...s, nom } : s)) });
+  }
+
   function dropSection(targetId: string, e: React.DragEvent) {
     e.preventDefault();
     const dragId = dragIdRef.current;
@@ -347,6 +351,7 @@ export default function QuoteEditor({
                     }}
                     onDrop={(e) => dropSection(sec.id, e)}
                     onAddLine={() => addLineToSection(sec.id)}
+                    onRename={(v) => renameSection(sec.id, v)}
                   >
                     {lines.map((l) => (
                       <tr key={l.id}>
@@ -576,6 +581,7 @@ function ReactBlock({
   onDragStart,
   onDrop,
   onAddLine,
+  onRename,
 }: {
   n: number;
   nom: string;
@@ -584,7 +590,10 @@ function ReactBlock({
   onDragStart: () => void;
   onDrop: (e: React.DragEvent) => void;
   onAddLine: () => void;
+  onRename: (nom: string) => void;
 }) {
+  const [renaming, setRenaming] = useState(false);
+  const [draft, setDraft] = useState(nom);
   return (
     <>
       <tr
@@ -597,20 +606,62 @@ function ReactBlock({
       >
         <td colSpan={8}>
           <div className="sec-head">
-            <span>
-              {n} — {nom}
+            {renaming ? (
+              <input
+                className="sec-rename"
+                autoFocus
+                value={draft}
+                onMouseDown={(e) => e.stopPropagation()}
+                onChange={(e) => setDraft(e.target.value)}
+                onBlur={() => {
+                  const v = draft.trim();
+                  setRenaming(false);
+                  if (v && v !== nom) onRename(v);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                  if (e.key === "Escape") {
+                    setDraft(nom);
+                    setRenaming(false);
+                  }
+                }}
+              />
+            ) : (
+              <span
+                onDoubleClick={() => {
+                  setDraft(nom);
+                  setRenaming(true);
+                }}
+                title="Double-cliquez pour renommer cet ensemble"
+              >
+                {n} — {nom}
+              </span>
+            )}
+            <span className="sec-tools">
+              <button
+                className="ghost sec-add"
+                title="Renommer cet ensemble"
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setDraft(nom);
+                  setRenaming(true);
+                }}
+              >
+                ✎
+              </button>
+              <button
+                className="ghost sec-add"
+                title="Ajouter une ligne dans cet ensemble"
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onAddLine();
+                }}
+              >
+                ＋ ligne
+              </button>
             </span>
-            <button
-              className="ghost sec-add"
-              title="Ajouter une ligne dans cet ensemble"
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                onAddLine();
-              }}
-            >
-              ＋ ligne
-            </button>
           </div>
         </td>
       </tr>
