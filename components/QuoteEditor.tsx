@@ -540,7 +540,7 @@ function DesignationInput({
             >
               <span>{s.designation}</span>
               <span className="desig-meta">
-                {s.unit} · {s.pu.toFixed(2)} €
+                - {s.unit} · {s.pu.toFixed(2)} €
               </span>
             </li>
           ))}
