@@ -19,21 +19,21 @@ import { LOGO_NECENS_B64 } from "@/lib/logo-necens";
 type Props = {
   devis: Devis;
   catalog: CatalogItem[];
-  localisations: string[];
+  localisations?: string[];
   onChange: (devis: Devis) => void;
   onSave: () => void;
   onCatalogChange: (items: CatalogItem[]) => void;
-  onLocalisationsChange: (items: string[]) => void;
+  onLocalisationsChange?: (items: string[]) => void;
 };
 
 export default function QuoteEditor({
   devis,
   catalog,
-  localisations,
+  localisations = [],
   onChange,
   onSave,
   onCatalogChange,
-  onLocalisationsChange,
+  onLocalisationsChange = () => {},
 }: Props) {
   const totals = devisTotals(devis);
   const [exporting, setExporting] = useState(false);
