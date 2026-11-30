@@ -71,15 +71,23 @@ export default function Home() {
     setDevis({
       ...d,
       id: uid(),
-      numero: newNumero(),
+      numero: nextNumero(),
       date: new Date().toISOString().slice(0, 10),
       savedAt: undefined,
     });
     setTab("devis");
   }
 
+  function nextNumero(): string {
+    const used = [
+      ...history.map((d) => d.numero),
+      ...(devis.numero ? [devis.numero] : []),
+    ];
+    return newNumero(used);
+  }
+
   function newDevis() {
-    setDevis(emptyDevis());
+    setDevis({ ...emptyDevis(), numero: nextNumero() });
     setTab("devis");
   }
 

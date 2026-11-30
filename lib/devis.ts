@@ -83,18 +83,27 @@ export function eur(n: number): string {
   return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(n);
 }
 
-export function newNumero(): string {
+export function newNumero(existing: string[] = []): string {
   const now = new Date();
   const yy = String(now.getFullYear()).slice(-2);
   const mm = String(now.getMonth() + 1).padStart(2, "0");
-  const seq = String(Math.floor(Math.random() * 99) + 1).padStart(2, "0");
-  return `${yy}${mm}${seq}`;
+  const dd = String(now.getDate()).padStart(2, "0");
+  const prefix = `${yy}${mm}${dd}`;
+  let max = 0;
+  for (const n of existing) {
+    const s = String(n);
+    if (s.startsWith(prefix)) {
+      const seq = parseInt(s.slice(prefix.length), 10);
+      if (Number.isFinite(seq) && seq > max) max = seq;
+    }
+  }
+  return `${prefix}${String(max + 1).padStart(2, "0")}`;
 }
 
-export function emptyDevis(): Devis {
+export function emptyDevis(existing: string[] = []): Devis {
   return {
     id: uid(),
-    numero: newNumero(),
+    numero: newNumero(existing),
     date: new Date().toISOString().slice(0, 10),
     client: "",
     clientAdresse: "",
