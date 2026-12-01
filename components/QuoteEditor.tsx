@@ -6,6 +6,8 @@ import {
   COMPANY,
   FOOTER,
   devisTotals,
+  remisesOf,
+  type Remise,
   eur,
   fixedSectionId,
   uid,
@@ -37,6 +39,17 @@ export default function QuoteEditor({
   onLocalisationsChange = () => {},
 }: Props) {
   const totals = devisTotals(devis);
+  const remiseList = remisesOf(devis);
+
+  function addRemise() {
+    patch({ remises: [...remiseList, { type: "pct", val: 0 }], remisePct: 0 });
+  }
+  function updateRemise(i: number, p: Partial<Remise>) {
+    patch({ remises: remiseList.map((r, j) => (j === i ? { ...r, ...p } : r)), remisePct: 0 });
+  }
+  function removeRemise(i: number) {
+    patch({ remises: remiseList.filter((_, j) => j !== i), remisePct: 0 });
+  }
   const displayedSections = (devis.sections ?? [])
     .map((s) => ({ sec: s, lines: devis.lines.filter((l) => l.sectionId === s.id) }))
     .filter((b) => b.lines.length > 0);
@@ -245,29 +258,38 @@ export default function QuoteEditor({
           />
         </div>
         <div>
-          <label>Type de remise</label>
-          <select
-            value={devis.remiseType ?? "pct"}
-            onChange={(e) => patch({ remiseType: e.target.value as "pct" | "ht" | "ttc" })}
-          >
-            <option value="pct">%</option>
-            <option value="ht">€ HT</option>
-            <option value="ttc">€ TTC</option>
-          </select>
-        </div>
-        <div>
-          <label>Remise</label>
-          <input
-            type="number"
-            min="0"
-            step={(devis.remiseType ?? "pct") === "pct" ? "1" : "0.01"}
-            value={(devis.remiseType ?? "pct") === "pct" ? devis.remisePct : (devis.remiseVal ?? 0)}
-            onChange={(e) =>
-              (devis.remiseType ?? "pct") === "pct"
-                ? patch({ remisePct: Number(e.target.value) || 0 })
-                : patch({ remiseVal: Number(e.target.value) || 0 })
-            }
-          />
+          <label>Remises (cumulables)</label>
+          <div className="remises-list">
+            {remiseList.map((r, i) => (
+              <div key={i} className="remise-row">
+                <select
+                  value={r.type}
+                  onChange={(e) => updateRemise(i, { type: e.target.value as "pct" | "ht" | "ttc" })}
+                >
+                  <option value="pct">%</option>
+                  <option value="ht">€ HT</option>
+                  <option value="ttc">€ TTC</option>
+                </select>
+                <input
+                  type="number"
+                  min="0"
+                  step={r.type === "pct" ? "1" : "0.01"}
+                  value={r.val}
+                  onChange={(e) => updateRemise(i, { val: Number(e.target.value) || 0 })}
+                />
+                <button
+                  className="ghost danger"
+                  title="Supprimer cette remise"
+                  onClick={() => removeRemise(i)}
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+            <button className="ghost" onClick={addRemise}>
+              ＋ Remise
+            </button>
+          </div>
         </div>
         <div>
           <label>TVA</label>
@@ -529,19 +551,12 @@ export default function QuoteEditor({
                 <td>Total HT</td>
                 <td>{eur(totals.ht)}</td>
               </tr>
-              {totals.remise > 0 && (
-                <tr>
-                  <td>
-                    Remise
-                    {(devis.remiseType ?? "pct") === "pct"
-                      ? ` ${devis.remisePct} %`
-                      : (devis.remiseType ?? "pct") === "ht"
-                        ? " (€ HT)"
-                        : " (€ TTC)"}
-                  </td>
-                  <td>- {eur(totals.remise)}</td>
+              {totals.remiseLines.map((r, i) => (
+                <tr key={i}>
+                  <td>{r.label}</td>
+                  <td>- {eur(r.amount)}</td>
                 </tr>
-              )}
+              ))}
               {totals.tvaByRate.map((r) => (
                 <tr key={r.rate}>
                   <td>TVA {String(r.rate).replace(".", ",")} %</td>

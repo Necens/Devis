@@ -168,6 +168,26 @@ table.devis-table tr.article-row td {
   font-size: 12px;
 }
 
+.remises-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.remise-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.remise-row select {
+  width: 84px;
+}
+
+.remise-row input {
+  width: 90px;
+}
+
 .sec-head input.sec-rename {
   border: 1px solid var(--accent);
   background: #fff;

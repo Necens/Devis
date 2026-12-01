@@ -62,6 +62,8 @@ export type DevisSection = { id: string; nom: string; baseN?: number };
 
 export type NewLineInput = Omit<DevisLine, "id" | "sectionId"> & { article?: number };
 
+export type Remise = { type: "pct" | "ht" | "ttc"; val: number };
+
 export type Devis = {
   id: string;
   numero: string;
@@ -77,6 +79,7 @@ export type Devis = {
   remisePct: number;
   remiseType?: "pct" | "ht" | "ttc";
   remiseVal?: number;
+  remises?: Remise[];
   tvaRate: number;
   tvaRates?: number[];
   notes: string;
@@ -134,30 +137,79 @@ export function sectionSubtotal(lines: DevisLine[]): number {
   return lines.reduce((sum, l) => sum + l.qty * l.pu, 0);
 }
 
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+export function remisesOf(devis: Devis): Remise[] {
+  if (Array.isArray(devis.remises)) return devis.remises.filter((r) => Number.isFinite(r.val) && r.val > 0);
+  const t = devis.remiseType ?? "pct";
+  if (t === "pct") return devis.remisePct > 0 ? [{ type: "pct", val: devis.remisePct }] : [];
+  return (devis.remiseVal ?? 0) > 0 ? [{ type: t, val: devis.remiseVal ?? 0 }] : [];
+}
+
 export function devisTotals(devis: Devis) {
-  const ht = devis.lines.reduce((sum, l) => sum + l.qty * l.pu, 0);
+  const ht0 = devis.lines.reduce((sum, l) => sum + l.qty * l.pu, 0);
   const byRate = new Map<number, number>();
   for (const l of devis.lines) {
     const rate = typeof l.tva === "number" && Number.isFinite(l.tva) ? l.tva : devis.tvaRate;
     byRate.set(rate, (byRate.get(rate) ?? 0) + l.qty * l.pu);
   }
-  const baseByRate = [...byRate.entries()].sort((a, b) => a[0] - b[0]).map(([rate, base]) => ({ rate, base }));
-  const type = devis.remiseType ?? "pct";
-  let remise = 0;
-  if (type === "pct") remise = (ht * devis.remisePct) / 100;
-  else if (type === "ht") remise = devis.remiseVal ?? 0;
-  else {
-    const blended = ht > 0 ? baseByRate.reduce((s, r) => s + r.base * (r.rate / 100), 0) / ht : 0;
-    remise = ht > 0 ? (devis.remiseVal ?? 0) / (1 + blended) : (devis.remiseVal ?? 0);
+  const bases = [...byRate.entries()].sort((a, b) => a[0] - b[0]).map(([rate, base]) => ({ rate, base }));
+  const remiseLines: Array<{ label: string; amount: number }> = [];
+  let htCur = ht0;
+  let ttcTarget: number | null = null;
+  for (const r of remisesOf(devis)) {
+    if (htCur <= 0) break;
+    const tvaCur = bases.reduce((s, b) => s + b.base * (b.rate / 100), 0);
+    const ttcCur = ttcTarget ?? htCur + tvaCur;
+    const blended = htCur > 0 ? tvaCur / htCur : 0;
+    let remiseHT = 0;
+    if (r.type === "pct") {
+      remiseHT = (htCur * r.val) / 100;
+      ttcTarget = ttcCur - remiseHT * (1 + blended);
+      remiseLines.push({ label: `Remise ${r.val} %`, amount: remiseHT });
+    } else if (r.type === "ht") {
+      remiseHT = r.val;
+      ttcTarget = ttcCur - remiseHT * (1 + blended);
+      remiseLines.push({ label: "Remise (€ HT)", amount: remiseHT });
+    } else {
+      const val = Math.min(r.val, ttcCur);
+      remiseHT = val / (1 + blended);
+      ttcTarget = ttcCur - val;
+      remiseLines.push({ label: "Remise (€ TTC)", amount: remiseHT });
+    }
+    remiseHT = Math.min(remiseHT, htCur);
+    remiseLines[remiseLines.length - 1].amount = remiseHT;
+    const ratio = 1 - remiseHT / htCur;
+    for (const b of bases) b.base *= ratio;
+    htCur -= remiseHT;
   }
-  remise = Math.min(Math.round(remise * 100) / 100, ht);
-  const ratio = ht > 0 ? 1 - remise / ht : 0;
-  const tvaByRate = baseByRate.map(({ rate, base }) => {
-    const b = Math.round(base * ratio * 100) / 100;
-    return { rate, base: b, amount: Math.round(b * rate) / 100 };
-  });
-  const tva = tvaByRate.reduce((s, r) => s + r.amount, 0);
-  return { ht, remise, htNet: ht - remise, tvaByRate, tva, ttc: ht - remise + tva };
+  const ht = r2(ht0);
+  const rawRemise = r2(remiseLines.reduce((s, r) => s + r.amount, 0));
+  const remise = Math.min(rawRemise, ht);
+  if (remiseLines.length > 0) {
+    for (const r of remiseLines) r.amount = r2(r.amount);
+    remiseLines[remiseLines.length - 1].amount = r2(remiseLines[remiseLines.length - 1].amount + (remise - r2(remiseLines.reduce((s, r) => s + r.amount, 0))));
+  }
+  const htNet = r2(ht - remise);
+  let tva: number;
+  let ttc: number;
+  if (ttcTarget !== null) {
+    ttc = r2(ttcTarget);
+    tva = r2(ttc - htNet);
+  } else {
+    tva = r2(bases.reduce((s, b) => s + b.base * (b.rate / 100), 0));
+    ttc = r2(htNet + tva);
+  }
+  const tvaByRate = bases.map(({ rate, base }) => ({ rate, base: r2(base), amount: r2(base * (rate / 100)) }));
+  if (tvaByRate.length > 0) {
+    const diff = r2(tva - tvaByRate.reduce((s, r) => s + r.amount, 0));
+    if (diff !== 0) {
+      let idx = 0;
+      for (let i = 1; i < tvaByRate.length; i++) if (tvaByRate[i].amount > tvaByRate[idx].amount) idx = i;
+      tvaByRate[idx].amount = r2(tvaByRate[idx].amount + diff);
+    }
+  }
+  return { ht, remise, htNet, remiseLines, tvaByRate, tva, ttc };
 }
 
 export function catalogToText(items: CatalogItem[]): string {
