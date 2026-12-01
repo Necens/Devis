@@ -399,7 +399,11 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
     merge(r, 1, r, 2);
   };
   totalRow("TOTAL EN € H.T.", num(totals.ht));
-  if (devis.remisePct > 0) totalRow(`Remise ${devis.remisePct} %`, -num(totals.remise));
+  if (totals.remise > 0) {
+    const type = devis.remiseType ?? "pct";
+    const label = type === "pct" ? `Remise ${devis.remisePct} %` : type === "ht" ? "Remise (€ HT)" : "Remise (€ TTC)";
+    totalRow(label, -num(totals.remise));
+  }
   for (const r of totals.tvaByRate) {
     totalRow(`TVA ${String(r.rate).replace(".", ",")} %`, num(r.amount));
   }

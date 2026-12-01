@@ -245,13 +245,28 @@ export default function QuoteEditor({
           />
         </div>
         <div>
-          <label>Remise %</label>
+          <label>Type de remise</label>
+          <select
+            value={devis.remiseType ?? "pct"}
+            onChange={(e) => patch({ remiseType: e.target.value as "pct" | "ht" | "ttc" })}
+          >
+            <option value="pct">%</option>
+            <option value="ht">€ HT</option>
+            <option value="ttc">€ TTC</option>
+          </select>
+        </div>
+        <div>
+          <label>Remise</label>
           <input
             type="number"
             min="0"
-            max="100"
-            value={devis.remisePct}
-            onChange={(e) => patch({ remisePct: Number(e.target.value) || 0 })}
+            step={(devis.remiseType ?? "pct") === "pct" ? "1" : "0.01"}
+            value={(devis.remiseType ?? "pct") === "pct" ? devis.remisePct : (devis.remiseVal ?? 0)}
+            onChange={(e) =>
+              (devis.remiseType ?? "pct") === "pct"
+                ? patch({ remisePct: Number(e.target.value) || 0 })
+                : patch({ remiseVal: Number(e.target.value) || 0 })
+            }
           />
         </div>
         <div>
@@ -514,9 +529,16 @@ export default function QuoteEditor({
                 <td>Total HT</td>
                 <td>{eur(totals.ht)}</td>
               </tr>
-              {devis.remisePct > 0 && (
+              {totals.remise > 0 && (
                 <tr>
-                  <td>Remise {devis.remisePct} %</td>
+                  <td>
+                    Remise
+                    {(devis.remiseType ?? "pct") === "pct"
+                      ? ` ${devis.remisePct} %`
+                      : (devis.remiseType ?? "pct") === "ht"
+                        ? " (€ HT)"
+                        : " (€ TTC)"}
+                  </td>
                   <td>- {eur(totals.remise)}</td>
                 </tr>
               )}
