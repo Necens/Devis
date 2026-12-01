@@ -548,7 +548,7 @@ export default function QuoteEditor({
           <table>
             <tbody>
               <tr>
-                <td>Total HT</td>
+                <td>{totals.remiseLines.length > 0 ? "Sous-total HT" : "Total HT"}</td>
                 <td>{eur(totals.ht)}</td>
               </tr>
               {totals.remiseLines.map((r, i) => (
@@ -557,6 +557,12 @@ export default function QuoteEditor({
                   <td>- {eur(r.amount)}</td>
                 </tr>
               ))}
+              {totals.remiseLines.length > 0 && (
+                <tr className="ttc">
+                  <td>TOTAL HT</td>
+                  <td>{eur(totals.htNet)}</td>
+                </tr>
+              )}
               {totals.tvaByRate.map((r) => (
                 <tr key={r.rate}>
                   <td>TVA {String(r.rate).replace(".", ",")} %</td>

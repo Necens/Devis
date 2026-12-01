@@ -398,9 +398,13 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
     ], 21);
     merge(r, 1, r, 2);
   };
-  totalRow("TOTAL EN € H.T.", num(totals.ht));
+  const hasRemise = totals.remiseLines.length > 0;
+  totalRow(hasRemise ? "SOUS-TOTAL EN € H.T." : "TOTAL EN € H.T.", num(totals.ht));
   for (const r of totals.remiseLines) {
     totalRow(r.label, -num(r.amount));
+  }
+  if (hasRemise) {
+    totalRow("TOTAL HT", num(totals.htNet));
   }
   for (const r of totals.tvaByRate) {
     totalRow(`TVA ${String(r.rate).replace(".", ",")} %`, num(r.amount));
