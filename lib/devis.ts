@@ -140,7 +140,7 @@ export function sectionSubtotal(lines: DevisLine[]): number {
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export function remisesOf(devis: Devis): Remise[] {
-  if (Array.isArray(devis.remises)) return devis.remises.filter((r) => Number.isFinite(r.val) && r.val > 0);
+  if (Array.isArray(devis.remises)) return devis.remises;
   const t = devis.remiseType ?? "pct";
   if (t === "pct") return devis.remisePct > 0 ? [{ type: "pct", val: devis.remisePct }] : [];
   return (devis.remiseVal ?? 0) > 0 ? [{ type: t, val: devis.remiseVal ?? 0 }] : [];
@@ -158,7 +158,7 @@ export function devisTotals(devis: Devis) {
   let htCur = ht0;
   let ttcTarget: number | null = null;
   for (const r of remisesOf(devis)) {
-    if (htCur <= 0) break;
+    if (htCur <= 0 || !(r.val > 0)) continue;
     const tvaCur = bases.reduce((s, b) => s + b.base * (b.rate / 100), 0);
     const ttcCur: number = ttcTarget ?? htCur + tvaCur;
     const blended = htCur > 0 ? tvaCur / htCur : 0;
