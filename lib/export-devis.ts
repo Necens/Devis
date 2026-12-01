@@ -6,6 +6,7 @@ type StyleSpec = {
   font?: { name?: string; sz?: number; bold?: boolean; italic?: boolean; underline?: boolean; color?: { rgb: string } };
   alignment?: { horizontal?: string; vertical?: string; wrapText?: boolean };
   border?: Partial<Record<"left" | "right" | "top" | "bottom", Border>>;
+  fill?: string;
   numFmt?: string;
 };
 type CellSpec = { v: unknown; s?: StyleSpec };
@@ -48,7 +49,8 @@ function buildWorksheet(XLSX: XlsxModule, spec: SheetSpec): Record<string, unkno
         t: typeof cellSpec.v === "number" ? "n" : cellSpec.v instanceof Date ? "d" : "s",
       };
       if (cellSpec.s?.numFmt) cell.z = cellSpec.s.numFmt;
-      const { numFmt: _numFmt, ...style } = cellSpec.s ?? {};
+      const { numFmt: _numFmt, fill: _fill, ...style } = cellSpec.s ?? {};
+      if (_fill) (style as Record<string, unknown>).fill = { patternType: "solid", fgColor: { rgb: _fill } };
       if (Object.keys(style).length > 0) cell.s = style;
       ws[XLSX.utils.encode_cell({ r, c })] = cell;
     }
@@ -394,14 +396,29 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
 
   frameRow({ l: true, r: true, t: true }, 21);
   const totals = devisTotals(devis);
-  const totalRow = (label: string, value: number) => {
+  const GREY = "D9D9D9";
+  const totalRow = (label: string, value: number, grey = false) => {
+    const f = grey ? GREY : undefined;
     const r = newRow([
-      [0, "", { border: { left: MED } }],
-      [1, label, { ...vin(16, true), alignment: { horizontal: "center" } }],
-      [2, "", {}],
-      [6, value, { ...vin(16, true), alignment: { horizontal: "right" }, numFmt: MONEY, border: { right: MED } }],
+      [0, "", { border: { left: MED }, fill: f }],
+      [1, label, { ...vin(16, true), alignment: { horizontal: "center" }, fill: f }],
+      [2, "", { fill: f }],
+      [3, "", { fill: f }],
+      [4, "", { fill: f }],
+      [5, "", { fill: f }],
+      [6, value, { ...vin(16, true), alignment: { horizontal: "right" }, numFmt: MONEY, border: { right: MED }, fill: f }],
     ], 21);
     merge(r, 1, r, 2);
+  };
+  const innerSpacer = (hpt = 10) => {
+    newRow(
+      ([0, 1, 2, 3, 4, 5, 6] as const).map((col) => [
+        col,
+        "",
+        col === 0 ? { border: { left: MED } } : col === 6 ? { border: { right: MED } } : {},
+      ]),
+      hpt,
+    );
   };
   const hasRemise = totals.remiseLines.length > 0;
   totalRow(hasRemise ? "SOUS-TOTAL EN € H.T." : "TOTAL EN € H.T.", num(totals.ht));
@@ -409,12 +426,15 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
     totalRow(r.label, -num(r.amount));
   }
   if (hasRemise) {
-    totalRow("TOTAL HT", num(totals.htNet));
+    innerSpacer();
+  }
+  if (hasRemise) {
+    totalRow("TOTAL HT", num(totals.htNet), true);
   }
   for (const r of totals.tvaByRate) {
-    totalRow(`TVA ${String(r.rate).replace(".", ",")} %`, num(r.amount));
+    totalRow(`TVA ${String(r.rate).replace(".", ",")} %`, num(r.amount), true);
   }
-  totalRow("TOTAL EN € T.T.C.", num(totals.ttc));
+  totalRow("TOTAL EN € T.T.C.", num(totals.ttc), true);
   frameRow({ l: true, r: true, b: true }, 22);
 
   empty(1, 20);

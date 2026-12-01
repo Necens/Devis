@@ -596,19 +596,20 @@ export default function QuoteEditor({
                   <td>- {eur(r.amount)}</td>
                 </tr>
               ))}
+              {totals.remiseLines.length > 0 && <tr className="totals-spacer" />}
               {totals.remiseLines.length > 0 && (
-                <tr className="ttc">
+                <tr className="grey">
                   <td>TOTAL HT</td>
                   <td>{eur(totals.htNet)}</td>
                 </tr>
               )}
               {totals.tvaByRate.map((r) => (
-                <tr key={r.rate}>
+                <tr key={r.rate} className="grey">
                   <td>TVA {String(r.rate).replace(".", ",")} %</td>
                   <td>{eur(r.amount)}</td>
                 </tr>
               ))}
-              <tr className="ttc">
+              <tr className="ttc grey">
                 <td>Total TTC</td>
                 <td>{eur(totals.ttc)}</td>
               </tr>

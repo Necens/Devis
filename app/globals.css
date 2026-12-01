@@ -315,6 +315,15 @@ table.devis-table input:focus {
   border-top: 2px solid var(--accent);
 }
 
+.totals tr.grey td {
+  background: #efefef;
+}
+
+.totals tr.totals-spacer td {
+  padding: 3px;
+  border: none;
+}
+
 .catalog-grid {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -712,6 +721,16 @@ table.devis-table input:focus {
   .totals tr.ttc td {
     border-top: 1.5pt solid #000;
     font-size: 13pt;
+  }
+
+  .totals tr.grey td {
+    background: #efefef !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .totals tr.totals-spacer td {
+    border: none;
   }
 
   .devis-footer {
