@@ -287,7 +287,7 @@ export default function QuoteEditor({
               </div>
             ))}
             <button className="ghost" onClick={addRemise}>
-              ＋ Remise
+              ＋ Ajouter une remise
             </button>
           </div>
         </div>
