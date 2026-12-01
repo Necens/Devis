@@ -144,9 +144,22 @@ function downloadBuffer(buf: ArrayBuffer, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
+export function devisFileName(devis: Devis): string {
+  const clean = (s?: string) => (s ?? "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const last = (s?: string) => clean(s).split(" ").filter(Boolean).pop() ?? "";
+  const parts: string[] = [String(devis.numero ?? "")].filter(Boolean);
+  const client = last(devis.client);
+  if (client) parts.push(client);
+  const rue = last(devis.adresse);
+  if (rue) parts.push(rue);
+  const ville = clean(devis.ville).replace(/^\d{5}\s*/, "");
+  if (ville) parts.push(ville.replace(/\s+/g, "-"));
+  return `${parts.join("-")}.xlsx`;
+}
+
 export async function exportDevisToExcel(devis: Devis): Promise<void> {
   const buf = await buildDevisXlsx(devis);
-  downloadBuffer(buf, `Devis${devis.numero}${devis.client ? `-${devis.client.replace(/[^\p{L}\p{N}]+/gu, "-")}` : ""}.xlsx`);
+  downloadBuffer(buf, devisFileName(devis));
 }
 
 export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
