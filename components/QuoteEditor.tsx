@@ -50,6 +50,17 @@ export default function QuoteEditor({
   function removeRemise(i: number) {
     patch({ remises: remiseList.filter((_, j) => j !== i), remisePct: 0 });
   }
+
+  function parseLocs(v: string): string[] {
+    return (v ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  }
+
+  function addLocToLine(id: string, loc: string) {
+    const line = devis.lines.find((l) => l.id === id);
+    if (!line) return;
+    const cur = parseLocs(line.localisation);
+    if (!cur.includes(loc)) updateLine(id, { localisation: [...cur, loc].join(", ") });
+  }
   const displayedSections = (devis.sections ?? [])
     .map((s) => ({ sec: s, lines: devis.lines.filter((l) => l.sectionId === s.id) }))
     .filter((b) => b.lines.length > 0);
@@ -418,35 +429,63 @@ export default function QuoteEditor({
                     {lines.map((l) => (
                       <tr key={l.id}>
                         <td>
-                          <select
-                            value={l.localisation}
-                            onChange={(e) => {
-                              const v = e.target.value;
-                              if (v === "__add__") {
-                                const name = window.prompt("Nouvelle pièce :", "");
-                                const n = (name ?? "").trim();
-                                if (n) {
-                                  onLocalisationsChange(
-                                    localisations.includes(n) ? localisations : [...localisations, n],
-                                  );
-                                  updateLine(l.id, { localisation: n });
+                          <div className="loc-cell">
+                            <div className="loc-chips">
+                              {parseLocs(l.localisation).map((p) => (
+                                <span key={p} className="loc-chip">
+                                  {p}
+                                  <button
+                                    title="Retirer cette pièce"
+                                    onClick={() =>
+                                      updateLine(l.id, {
+                                        localisation: parseLocs(l.localisation)
+                                          .filter((x) => x !== p)
+                                          .join(", "),
+                                      })
+                                    }
+                                  >
+                                    ✕
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                            <select
+                              value=""
+                              onChange={(e) => {
+                                const v = e.target.value;
+                                if (!v) return;
+                                if (v === "__add__") {
+                                  const name = window.prompt("Nouvelle pièce :", "");
+                                  const n = (name ?? "").trim();
+                                  if (n) {
+                                    onLocalisationsChange(
+                                      localisations.includes(n) ? localisations : [...localisations, n],
+                                    );
+                                    addLocToLine(l.id, n);
+                                  }
+                                  return;
                                 }
-                                return;
-                              }
-                              updateLine(l.id, { localisation: v });
-                            }}
-                          >
-                            <option value="">—</option>
-                            {l.localisation && !localisations.includes(l.localisation) ? (
-                              <option value={l.localisation}>{l.localisation}</option>
-                            ) : null}
-                            {localisations.map((p) => (
-                              <option key={p} value={p}>
-                                {p}
-                              </option>
-                            ))}
-                            <option value="__add__">＋ Nouvelle pièce…</option>
-                          </select>
+                                addLocToLine(l.id, v);
+                              }}
+                            >
+                              <option value="">＋ pièce</option>
+                              {parseLocs(l.localisation)
+                                .filter((p) => !localisations.includes(p))
+                                .map((p) => (
+                                  <option key={p} value={p}>
+                                    {p}
+                                  </option>
+                                ))}
+                              {localisations
+                                .filter((p) => !parseLocs(l.localisation).includes(p))
+                                .map((p) => (
+                                  <option key={p} value={p}>
+                                    {p}
+                                  </option>
+                                ))}
+                              <option value="__add__">＋ Nouvelle pièce…</option>
+                            </select>
+                          </div>
                         </td>
                         <td>
                           <DesignationInput

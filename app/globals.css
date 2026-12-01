@@ -188,6 +188,49 @@ table.devis-table tr.article-row td {
   width: 90px;
 }
 
+.loc-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.loc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.loc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #e8e4da;
+  border-radius: 10px;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.loc-chip button {
+  border: none;
+  background: none;
+  cursor: pointer;
+  padding: 0;
+  font-size: 10px;
+  line-height: 1;
+  color: #666;
+}
+
+.loc-chip button:hover {
+  color: #c0392b;
+}
+
+.loc-cell select {
+  font-size: 12px;
+  width: 100%;
+}
+
 .sec-head input.sec-rename {
   border: 1px solid var(--accent);
   background: #fff;
@@ -204,6 +247,19 @@ table.devis-table tr.article-row td {
 @media print {
   .sec-head .sec-add,
   .sec-head input.sec-rename {
+    display: none !important;
+  }
+
+  .loc-cell select {
+    display: none !important;
+  }
+
+  .loc-chip {
+    background: transparent !important;
+    padding: 0;
+  }
+
+  .loc-chip button {
     display: none !important;
   }
 }
