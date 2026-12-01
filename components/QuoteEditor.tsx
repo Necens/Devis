@@ -7,6 +7,7 @@ import {
   FOOTER,
   devisTotals,
   remisesOf,
+  budgetOf,
   type Remise,
   eur,
   fixedSectionId,
@@ -413,6 +414,7 @@ export default function QuoteEditor({
                 <th className="no-print" style={{ width: 34 }}></th>
                 {suiviAll && (
                   <>
+                    <th className="num no-print" style={{ width: 110 }}>Budget PU</th>
                     <th className="num no-print" style={{ width: 90 }}>Budget ST</th>
                     <th className="num no-print" style={{ width: 90 }}>Marge HT</th>
                     <th className="num no-print" style={{ width: 70 }}>Marge %</th>
@@ -432,7 +434,7 @@ export default function QuoteEditor({
                     n={si + 1}
                     nom={sec.nom}
                     lines={lines}
-                    colSpan={9 + suiviCols}
+                    colSpan={10 + suiviCols}
                     onDragStart={() => {
                       dragIdRef.current = sec.id;
                     }}
@@ -571,18 +573,20 @@ export default function QuoteEditor({
                           <>
                             <td className="num no-print">
                               <input
-                                type="number"
-                                step="0.01"
-                                min="0"
-                                value={l.budgetSt ?? 0}
-                                style={{ textAlign: "right" }}
-                                onChange={(e) => updateLine(l.id, { budgetSt: Number(e.target.value) || 0 })}
+                                value={l.budgetPu ?? ""}
+                                placeholder="12,5 ou =10+2*5"
+                                title="Budget unitaire : nombre simple (multiplié par la quantité) ou formule =10+2*5"
+                                style={{ textAlign: "right", minWidth: 90 }}
+                                onChange={(e) => updateLine(l.id, { budgetPu: e.target.value })}
                               />
                             </td>
-                            <td className="num no-print">{eur(l.qty * l.pu - (l.budgetSt ?? 0))}</td>
+                            <td className="num no-print" title={budgetOf(l.qty, l.budgetPu, l.budgetSt).detail}>
+                              {eur(budgetOf(l.qty, l.budgetPu, l.budgetSt).st)}
+                            </td>
+                            <td className="num no-print">{eur(l.qty * l.pu - budgetOf(l.qty, l.budgetPu, l.budgetSt).st)}</td>
                             <td className="num no-print">
                               {l.qty * l.pu !== 0
-                                ? `${(((l.qty * l.pu - (l.budgetSt ?? 0)) / (l.qty * l.pu)) * 100).toFixed(0).replace(".", ",")} %`
+                                ? `${(((l.qty * l.pu - budgetOf(l.qty, l.budgetPu, l.budgetSt).st) / (l.qty * l.pu)) * 100).toFixed(0).replace(".", ",")} %`
                                 : "—"}
                             </td>
                             <td className="num no-print">
@@ -624,15 +628,16 @@ export default function QuoteEditor({
                       <td className="no-print"></td>
                       {suiviAll && (
                         <>
-                          <td className="num no-print">{eur(lines.reduce((s, l) => s + (l.budgetSt ?? 0), 0))}</td>
+                          <td className="num no-print"></td>
+                          <td className="num no-print">{eur(lines.reduce((s, l) => s + budgetOf(l.qty, l.budgetPu, l.budgetSt).st, 0))}</td>
                           <td className="num no-print">
-                            {eur(lines.reduce((s, l) => s + l.qty * l.pu - (l.budgetSt ?? 0), 0))}
+                            {eur(lines.reduce((s, l) => s + l.qty * l.pu - budgetOf(l.qty, l.budgetPu, l.budgetSt).st, 0))}
                           </td>
                           <td className="num no-print">
                             {(() => {
                               const m = lines.reduce((s, l) => s + l.qty * l.pu, 0);
                               return m !== 0
-                                ? `${((lines.reduce((s, l) => s + l.qty * l.pu - (l.budgetSt ?? 0), 0) / m) * 100).toFixed(0).replace(".", ",")} %`
+                                ? `${((lines.reduce((s, l) => s + l.qty * l.pu - budgetOf(l.qty, l.budgetPu, l.budgetSt).st, 0) / m) * 100).toFixed(0).replace(".", ",")} %`
                                 : "—";
                             })()}
                           </td>
@@ -656,7 +661,7 @@ export default function QuoteEditor({
               })}
               {devis.lines.length === 0 && (
                 <tr>
-                  <td colSpan={9 + suiviCols} style={{ textAlign: "center", color: "var(--muted)" }}>
+                  <td colSpan={10 + suiviCols} style={{ textAlign: "center", color: "var(--muted)" }}>
                     Aucune ligne. Ajoutez des postes depuis la base tarifaire ou ci-dessous.
                   </td>
                 </tr>

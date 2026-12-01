@@ -56,6 +56,7 @@ export type DevisLine = {
   qty: number;
   pu: number;
   tva?: number;
+  budgetPu?: string;
   budgetSt?: number;
   avancementPct?: number;
   commentaire?: string;
@@ -66,6 +67,47 @@ export type DevisSection = { id: string; nom: string; baseN?: number };
 export type NewLineInput = Omit<DevisLine, "id" | "sectionId"> & { article?: number };
 
 export type Remise = { type: "pct" | "ht" | "ttc"; val: number };
+
+export function evalFormula(raw: string): number | null {
+  const s = raw.trim().replace(/^=/, "").replace(/,/g, ".");
+  if (!s) return null;
+  if (!/^[-+*/(). 0-9]+$/.test(s)) return null;
+  try {
+    const v = Function(`"use strict";return (${s})`)() as unknown;
+    return typeof v === "number" && isFinite(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export type BudgetInfo = { st: number; pu: number | null; expr: string | null; legacy: boolean; detail: string };
+
+export function budgetOf(qty: number, raw: string | undefined, legacySt: number | undefined): BudgetInfo {
+  const s = (raw ?? "").trim();
+  if (s) {
+    const pu = evalFormula(s);
+    if (pu !== null) {
+      const st = qty * pu;
+      const puTxt = String(Math.round(pu * 100) / 100).replace(".", ",");
+      const stTxt = String(Math.round(st * 100) / 100).replace(".", ",");
+      return {
+        st,
+        pu,
+        expr: s,
+        legacy: false,
+        detail: `Qté ${qty} × ${s.startsWith("=") ? s.slice(1) : s} = ${puTxt} €/U  →  Budget ST = ${stTxt} €`,
+      };
+    }
+  }
+  const st = legacySt ?? 0;
+  return {
+    st,
+    pu: qty > 0 ? st / qty : null,
+    expr: null,
+    legacy: true,
+    detail: st > 0 ? `Budget ST saisi directement : ${String(st).replace(".", ",")} €` : "Renseignez le budget unitaire (nombre ou formule =10+2*5)",
+  };
+}
 
 export type Devis = {
   id: string;
