@@ -67,7 +67,6 @@ export default function QuoteEditor({
   const dragIdRef = useRef<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [suiviAll, setSuiviAll] = useState(false);
-  const [suiviRow, setSuiviRow] = useState<string | null>(null);
   const suiviCols = suiviAll ? 6 : 0;
   const rates = [...new Set([...(devis.tvaRates ?? [5.5, 10, 20]), devis.tvaRate])].sort((a, b) => a - b);
 
@@ -562,15 +561,13 @@ export default function QuoteEditor({
                         <td className="no-print" style={{ textAlign: "center" }}>
                           <button
                             className="ghost"
-                            title="Survolez pour le suivi de cette ligne, cliquez pour tout afficher/masquer"
-                            onMouseEnter={() => setSuiviRow(l.id)}
-                            onMouseLeave={() => setSuiviRow(null)}
+                            title="Afficher/masquer le suivi (budget, marge, avancement)"
                             onClick={() => setSuiviAll(!suiviAll)}
                           >
                             📊
                           </button>
                         </td>
-                        {(suiviAll || suiviRow === l.id) && (
+                        {suiviAll && (
                           <>
                             <td className="num no-print">
                               <input
@@ -767,6 +764,9 @@ export default function QuoteEditor({
           </button>
           <button className="ghost" onClick={exportExcel} disabled={exporting}>
             {exporting ? "Export en cours…" : "📊 Exporter Excel"}
+          </button>
+          <button className="ghost" onClick={() => setSuiviAll(!suiviAll)}>
+            {suiviAll ? "Masquer le suivi" : "📊 Suivi marge/avancement"}
           </button>
         </div>
       </div>
