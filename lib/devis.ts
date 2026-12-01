@@ -160,7 +160,7 @@ export function devisTotals(devis: Devis) {
   for (const r of remisesOf(devis)) {
     if (htCur <= 0) break;
     const tvaCur = bases.reduce((s, b) => s + b.base * (b.rate / 100), 0);
-    const ttcCur = ttcTarget ?? htCur + tvaCur;
+    const ttcCur: number = ttcTarget ?? htCur + tvaCur;
     const blended = htCur > 0 ? tvaCur / htCur : 0;
     let remiseHT = 0;
     if (r.type === "pct") {
