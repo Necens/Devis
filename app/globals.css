@@ -73,6 +73,11 @@ header.app-header span {
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 16px;
+  overflow-x: auto;
+}
+
+table.devis-table td.no-print input:not([type="number"]) {
+  min-width: 130px;
 }
 
 input,

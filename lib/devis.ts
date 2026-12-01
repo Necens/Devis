@@ -56,6 +56,9 @@ export type DevisLine = {
   qty: number;
   pu: number;
   tva?: number;
+  budgetSt?: number;
+  avancementPct?: number;
+  commentaire?: string;
 };
 
 export type DevisSection = { id: string; nom: string; baseN?: number };

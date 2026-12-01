@@ -408,6 +408,12 @@ export default function QuoteEditor({
                 <th className="num" style={{ width: 100 }}>
                   Montant
                 </th>
+                <th className="num no-print" style={{ width: 90 }}>Budget ST</th>
+                <th className="num no-print" style={{ width: 90 }}>Marge HT</th>
+                <th className="num no-print" style={{ width: 70 }}>Marge %</th>
+                <th className="num no-print" style={{ width: 80 }}>Av. %</th>
+                <th className="num no-print" style={{ width: 90 }}>Av. HT</th>
+                <th className="no-print" style={{ width: 160 }}>Commentaire</th>
                 <th className="no-print" style={{ width: 90 }}></th>
               </tr>
             </thead>
@@ -544,6 +550,40 @@ export default function QuoteEditor({
                           </select>
                         </td>
                         <td className="num">{eur(l.qty * l.pu)}</td>
+                        <td className="num no-print">
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={l.budgetSt ?? 0}
+                            style={{ textAlign: "right" }}
+                            onChange={(e) => updateLine(l.id, { budgetSt: Number(e.target.value) || 0 })}
+                          />
+                        </td>
+                        <td className="num no-print">{eur(l.qty * l.pu - (l.budgetSt ?? 0))}</td>
+                        <td className="num no-print">
+                          {l.qty * l.pu !== 0
+                            ? `${(((l.qty * l.pu - (l.budgetSt ?? 0)) / (l.qty * l.pu)) * 100).toFixed(0).replace(".", ",")} %`
+                            : "—"}
+                        </td>
+                        <td className="num no-print">
+                          <input
+                            type="number"
+                            step="5"
+                            min="0"
+                            max="100"
+                            value={l.avancementPct ?? 0}
+                            style={{ textAlign: "right" }}
+                            onChange={(e) => updateLine(l.id, { avancementPct: Number(e.target.value) || 0 })}
+                          />
+                        </td>
+                        <td className="num no-print">{eur(((l.avancementPct ?? 0) / 100) * l.qty * l.pu)}</td>
+                        <td className="no-print">
+                          <input
+                            value={l.commentaire ?? ""}
+                            onChange={(e) => updateLine(l.id, { commentaire: e.target.value })}
+                          />
+                        </td>
                         <td className="no-print" style={{ whiteSpace: "nowrap" }}>
                           <button className="ghost" onClick={() => moveLine(l.id, -1)} title="Monter">
                             ↑
@@ -560,6 +600,29 @@ export default function QuoteEditor({
                     <tr className="article-row">
                       <td colSpan={6}>Sous-total {sec.nom}</td>
                       <td className="num">{eur(lines.reduce((s, l) => s + l.qty * l.pu, 0))}</td>
+                      <td className="num no-print">{eur(lines.reduce((s, l) => s + (l.budgetSt ?? 0), 0))}</td>
+                      <td className="num no-print">
+                        {eur(lines.reduce((s, l) => s + l.qty * l.pu - (l.budgetSt ?? 0), 0))}
+                      </td>
+                      <td className="num no-print">
+                        {(() => {
+                          const m = lines.reduce((s, l) => s + l.qty * l.pu, 0);
+                          return m !== 0
+                            ? `${((lines.reduce((s, l) => s + l.qty * l.pu - (l.budgetSt ?? 0), 0) / m) * 100).toFixed(0).replace(".", ",")} %`
+                            : "—";
+                        })()}
+                      </td>
+                      <td className="num no-print">
+                        {(() => {
+                          const m = lines.reduce((s, l) => s + l.qty * l.pu, 0);
+                          const av = lines.reduce((s, l) => s + ((l.avancementPct ?? 0) / 100) * l.qty * l.pu, 0);
+                          return m !== 0 ? `${((av / m) * 100).toFixed(0).replace(".", ",")} %` : "—";
+                        })()}
+                      </td>
+                      <td className="num no-print">
+                        {eur(lines.reduce((s, l) => s + ((l.avancementPct ?? 0) / 100) * l.qty * l.pu, 0))}
+                      </td>
+                      <td className="no-print"></td>
                       <td className="no-print"></td>
                     </tr>
                   </ReactBlock>
@@ -567,7 +630,7 @@ export default function QuoteEditor({
               })}
               {devis.lines.length === 0 && (
                 <tr>
-                  <td colSpan={8} style={{ textAlign: "center", color: "var(--muted)" }}>
+                  <td colSpan={14} style={{ textAlign: "center", color: "var(--muted)" }}>
                     Aucune ligne. Ajoutez des postes depuis la base tarifaire ou ci-dessous.
                   </td>
                 </tr>
@@ -712,7 +775,7 @@ function ReactBlock({
         onDragOver={(e) => e.preventDefault()}
         onDrop={onDrop}
       >
-        <td colSpan={8}>
+        <td colSpan={14}>
           <div className="sec-head">
             {renaming ? (
               <input
