@@ -342,6 +342,20 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
     );
   };
 
+  const verticals = (col: number): StyleSpec["border"] => {
+    if (col === 0) return { left: MED, right: THIN };
+    if (col === 1) return { left: THIN };
+    if (col === 2) return { right: THIN };
+    if (col === 6) return { right: MED };
+    return { left: THIN, right: THIN };
+  };
+  const spacerRow = (hpt = 16) => {
+    newRow(
+      ([0, 1, 2, 3, 4, 5, 6] as const).map((col) => [col, "", { border: verticals(col) }]),
+      hpt,
+    );
+  };
+
   gridRow(MED);
 
   const blocks = (devis.sections ?? ARTICLES.map((a) => ({ id: `a${a.n}`, nom: a.nom, baseN: a.n })))
@@ -359,30 +373,23 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
       [6, num(sectionSubtotal(lines)), { ...vin(16, true), alignment: { horizontal: "right" }, numFmt: MONEY, border: { left: THIN, right: MED, top: THIN, bottom: THIN } }],
     ], 21);
     merge(rTitle, 1, rTitle, 2);
-    empty(1, 16);
+    spacerRow();
 
     lines.forEach((l) => {
       const hLoc = Math.ceil((l.localisation || "").length / 15) * 13 + 5;
       const hDes = Math.ceil((l.designation || "").length / 50) * 14 + 4;
-      const v = (col: number): StyleSpec["border"] => {
-        if (col === 0) return { left: MED, right: THIN };
-        if (col === 1) return { left: THIN };
-        if (col === 2) return { right: THIN };
-        if (col === 6) return { right: MED };
-        return { left: THIN, right: THIN };
-      };
       const r = newRow([
-        [0, l.localisation, { ...vin(12, true), alignment: { horizontal: "center", vertical: "center", wrapText: true }, border: v(0) }],
-        [1, l.designation, { ...vin(14), alignment: { horizontal: "left", vertical: "center", wrapText: true }, border: v(1) }],
-        [2, "", { ...vin(14), border: v(2) }],
-        [3, l.unit, { ...vin(14), alignment: { horizontal: "center", vertical: "center" }, border: v(3) }],
-        [4, num(l.qty), { ...vin(14), alignment: { horizontal: "right", vertical: "center" }, border: v(4) }],
-        [5, num(l.pu), { ...vin(14), alignment: { vertical: "center" }, numFmt: MONEY, border: v(5) }],
-        [6, num(l.qty) * num(l.pu), { ...vin(14), alignment: { vertical: "center" }, numFmt: MONEY, border: v(6) }],
+        [0, l.localisation, { ...vin(12, true), alignment: { horizontal: "center", vertical: "center", wrapText: true }, border: verticals(0) }],
+        [1, l.designation, { ...vin(14), alignment: { horizontal: "left", vertical: "center", wrapText: true }, border: verticals(1) }],
+        [2, "", { ...vin(14), border: verticals(2) }],
+        [3, l.unit, { ...vin(14), alignment: { horizontal: "center", vertical: "center" }, border: verticals(3) }],
+        [4, num(l.qty), { ...vin(14), alignment: { horizontal: "right", vertical: "center" }, border: verticals(4) }],
+        [5, num(l.pu), { ...vin(14), alignment: { vertical: "center" }, numFmt: MONEY, border: verticals(5) }],
+        [6, num(l.qty) * num(l.pu), { ...vin(14), alignment: { vertical: "center" }, numFmt: MONEY, border: verticals(6) }],
       ], Math.max(18, hDes, hLoc));
       merge(r, 1, r, 2);
     });
-    if (bi < blocks.length - 1) empty(1, 16);
+    if (bi < blocks.length - 1) spacerRow();
   });
 
   frameRow({ l: true, r: true, t: true }, 21);
