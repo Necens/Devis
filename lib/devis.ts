@@ -76,6 +76,7 @@ export type Devis = {
   sections?: DevisSection[];
   remisePct: number;
   tvaRate: number;
+  tvaRates?: number[];
   notes: string;
   savedAt?: string;
 };
@@ -122,6 +123,7 @@ export function emptyDevis(existing: string[] = []): Devis {
     sections: ARTICLES.map((a) => ({ id: `a${a.n}`, nom: a.nom, baseN: a.n })),
     remisePct: 0,
     tvaRate: 10,
+    tvaRates: [5.5, 10, 20],
     notes: "",
   };
 }
@@ -157,9 +159,10 @@ export function catalogToText(items: CatalogItem[]): string {
 
 export function normalizeDevis(d: Devis): Devis {
   const lines = (d.lines ?? []).map((l) => ({ ...l }));
+  const tvaRates = [...new Set([...(Array.isArray(d.tvaRates) ? d.tvaRates : [5.5, 10, 20]), d.tvaRate])].sort((a, b) => a - b);
   const sectionsOk =
     Array.isArray(d.sections) && d.sections.length > 0 && lines.every((l) => typeof l.sectionId === "string" && l.sectionId);
-  if (sectionsOk) return d;
+  if (sectionsOk) return { ...d, tvaRates };
   const sections: DevisSection[] = ARTICLES.map((a) => ({ id: `a${a.n}`, nom: a.nom, baseN: a.n }));
   const legacy = (d.sections ?? []) as Array<{ n?: number; nom?: string }>;
   const customMap = new Map<number, string>();
@@ -177,7 +180,7 @@ export function normalizeDevis(d: Devis): Devis {
       l.sectionId = customMap.get(n) ?? `a${n <= 6 ? n : 6}`;
     }
   }
-  return { ...d, sections, lines };
+  return { ...d, sections, lines, tvaRates };
 }
 
 export function fixedSectionId(baseN: number): string {

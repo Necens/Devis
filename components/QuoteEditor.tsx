@@ -42,6 +42,21 @@ export default function QuoteEditor({
     .filter((b) => b.lines.length > 0);
   const dragIdRef = useRef<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const rates = [...new Set([...(devis.tvaRates ?? [5.5, 10, 20]), devis.tvaRate])].sort((a, b) => a - b);
+
+  function addTvaRate() {
+    const raw = window.prompt("Nouveau taux de TVA (%)", "");
+    if (raw === null) return;
+    const v = Number(raw.replace(",", "."));
+    if (!Number.isFinite(v) || v < 0 || v > 100) {
+      if (raw !== "") alert("Taux invalide.");
+      return;
+    }
+    patch({
+      tvaRates: [...new Set([...(devis.tvaRates ?? [5.5, 10, 20]), v])].sort((a, b) => a - b),
+      tvaRate: v,
+    });
+  }
 
   async function exportExcel() {
     if (exporting) return;
@@ -243,11 +258,21 @@ export default function QuoteEditor({
           <label>TVA</label>
           <select
             value={devis.tvaRate}
-            onChange={(e) => patch({ tvaRate: Number(e.target.value) })}
+            onChange={(e) => {
+              if (e.target.value === "__add__") {
+                addTvaRate();
+                return;
+              }
+              patch({ tvaRate: Number(e.target.value) });
+            }}
           >
-            <option value={10}>10 % (rénovation)</option>
-            <option value={5.5}>5,5 % (rénovation énergétique)</option>
-            <option value={20}>20 %</option>
+            {rates.map((r) => (
+              <option key={r} value={r}>
+                {String(r).replace(".", ",")} %
+                {r === 10 ? " (rénovation)" : r === 5.5 ? " (rénovation énergétique)" : ""}
+              </option>
+            ))}
+            <option value="__add__">＋ Nouveau taux…</option>
           </select>
         </div>
       </div>
@@ -429,18 +454,18 @@ export default function QuoteEditor({
                           />
                         </td>
                         <td className="num">
-                          <input
-                            type="number"
-                            step="0.5"
-                            min="0"
-                            max="100"
+                          <select
                             value={l.tva ?? devis.tvaRate}
-                            style={{ textAlign: "right" }}
-                            onChange={(e) => {
-                              const v = e.target.value;
-                              updateLine(l.id, { tva: v === "" ? undefined : Number(v) });
-                            }}
-                          />
+                            onChange={(e) => updateLine(l.id, { tva: Number(e.target.value) })}
+                          >
+                            {[...new Set([...rates, l.tva ?? devis.tvaRate])]
+                              .sort((a, b) => a - b)
+                              .map((r) => (
+                                <option key={r} value={r}>
+                                  {String(r).replace(".", ",")} %
+                                </option>
+                              ))}
+                          </select>
                         </td>
                         <td className="num">{eur(l.qty * l.pu)}</td>
                         <td className="no-print" style={{ whiteSpace: "nowrap" }}>
