@@ -347,44 +347,35 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
   const blocks = (devis.sections ?? ARTICLES.map((a) => ({ id: `a${a.n}`, nom: a.nom, baseN: a.n })))
     .map((s) => ({ nom: s.nom, lines: devis.lines.filter((l) => l.sectionId === s.id) }))
     .filter((b) => b.lines.length > 0);
-  const lastLineId = blocks.length > 0 ? blocks[blocks.length - 1].lines[blocks[blocks.length - 1].lines.length - 1].id : null;
 
   blocks.forEach(({ nom, lines }, bi) => {
     const rTitle = newRow([
-      [0, String(bi + 1), { ...vin(12, true), alignment: { horizontal: "center" }, border: gridBorders(0) }],
+      [0, String(bi + 1), { ...vin(12, true), alignment: { horizontal: "center" }, border: { left: MED, right: THIN, top: THIN, bottom: THIN } }],
       [1, nom, { ...vin(12, true), alignment: { horizontal: "center" }, numFmt: "@", border: { left: THIN, right: THIN, top: THIN, bottom: THIN } }],
       [2, "", { border: { left: THIN, right: THIN, top: THIN, bottom: THIN } }],
-      [3, "", { border: { left: THIN, right: THIN, top: THIN } }],
-      [4, "", { border: { left: THIN, right: THIN, top: THIN } }],
-      [5, "", { border: { left: THIN, right: THIN, top: THIN } }],
-      [6, num(sectionSubtotal(lines)), { ...vin(16, true), alignment: { horizontal: "right" }, numFmt: MONEY, border: { left: THIN, right: MED, top: THIN } }],
+      [3, "", { border: { left: THIN, right: THIN, top: THIN, bottom: THIN } }],
+      [4, "", { border: { left: THIN, right: THIN, top: THIN, bottom: THIN } }],
+      [5, "", { border: { left: THIN, right: THIN, top: THIN, bottom: THIN } }],
+      [6, num(sectionSubtotal(lines)), { ...vin(16, true), alignment: { horizontal: "right" }, numFmt: MONEY, border: { left: THIN, right: MED, top: THIN, bottom: THIN } }],
     ], 21);
     merge(rTitle, 1, rTitle, 2);
-    gridRow();
+    empty(1, 16);
 
     lines.forEach((l) => {
-      const isLast = l.id === lastLineId;
-      const b = (col: number): StyleSpec["border"] => {
-        const base =
-          col === 1 || col === 2
-            ? { left: THIN, right: THIN, top: THIN }
-            : gridBorders(col);
-        return isLast ? { ...base, bottom: MED } : base;
-      };
       const hLoc = Math.ceil((l.localisation || "").length / 15) * 13 + 5;
       const hDes = Math.ceil((l.designation || "").length / 50) * 14 + 4;
       const r = newRow([
-        [0, l.localisation, { ...vin(12, true), alignment: { horizontal: "center", vertical: "center", wrapText: true }, border: b(0) }],
-        [1, l.designation, { ...vin(14), alignment: { horizontal: "left", vertical: "center", wrapText: true }, border: b(1) }],
-        [2, "", { ...vin(14), border: b(2) }],
-        [3, l.unit, { ...vin(14), alignment: { horizontal: "center", vertical: "center" }, border: b(3) }],
-        [4, num(l.qty), { ...vin(14), alignment: { horizontal: "right", vertical: "center" }, border: b(4) }],
-        [5, num(l.pu), { ...vin(14), alignment: { vertical: "center" }, numFmt: MONEY, border: b(5) }],
-        [6, num(l.qty) * num(l.pu), { ...vin(14), alignment: { vertical: "center" }, numFmt: MONEY, border: b(6) }],
+        [0, l.localisation, { ...vin(12, true), alignment: { horizontal: "center", vertical: "center", wrapText: true } }],
+        [1, l.designation, { ...vin(14), alignment: { horizontal: "left", vertical: "center", wrapText: true } }],
+        [2, "", { ...vin(14) }],
+        [3, l.unit, { ...vin(14), alignment: { horizontal: "center", vertical: "center" } }],
+        [4, num(l.qty), { ...vin(14), alignment: { horizontal: "right", vertical: "center" } }],
+        [5, num(l.pu), { ...vin(14), alignment: { vertical: "center" }, numFmt: MONEY }],
+        [6, num(l.qty) * num(l.pu), { ...vin(14), alignment: { vertical: "center" }, numFmt: MONEY }],
       ], Math.max(18, hDes, hLoc));
       merge(r, 1, r, 2);
     });
-    if (bi < blocks.length - 1) gridRow();
+    if (bi < blocks.length - 1) empty(1, 16);
   });
 
   frameRow({ l: true, r: true, t: true }, 21);
