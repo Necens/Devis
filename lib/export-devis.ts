@@ -364,14 +364,21 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
     lines.forEach((l) => {
       const hLoc = Math.ceil((l.localisation || "").length / 15) * 13 + 5;
       const hDes = Math.ceil((l.designation || "").length / 50) * 14 + 4;
+      const v = (col: number): StyleSpec["border"] => {
+        if (col === 0) return { left: MED, right: THIN };
+        if (col === 1) return { left: THIN };
+        if (col === 2) return { right: THIN };
+        if (col === 6) return { right: MED };
+        return { left: THIN, right: THIN };
+      };
       const r = newRow([
-        [0, l.localisation, { ...vin(12, true), alignment: { horizontal: "center", vertical: "center", wrapText: true } }],
-        [1, l.designation, { ...vin(14), alignment: { horizontal: "left", vertical: "center", wrapText: true } }],
-        [2, "", { ...vin(14) }],
-        [3, l.unit, { ...vin(14), alignment: { horizontal: "center", vertical: "center" } }],
-        [4, num(l.qty), { ...vin(14), alignment: { horizontal: "right", vertical: "center" } }],
-        [5, num(l.pu), { ...vin(14), alignment: { vertical: "center" }, numFmt: MONEY }],
-        [6, num(l.qty) * num(l.pu), { ...vin(14), alignment: { vertical: "center" }, numFmt: MONEY }],
+        [0, l.localisation, { ...vin(12, true), alignment: { horizontal: "center", vertical: "center", wrapText: true }, border: v(0) }],
+        [1, l.designation, { ...vin(14), alignment: { horizontal: "left", vertical: "center", wrapText: true }, border: v(1) }],
+        [2, "", { ...vin(14), border: v(2) }],
+        [3, l.unit, { ...vin(14), alignment: { horizontal: "center", vertical: "center" }, border: v(3) }],
+        [4, num(l.qty), { ...vin(14), alignment: { horizontal: "right", vertical: "center" }, border: v(4) }],
+        [5, num(l.pu), { ...vin(14), alignment: { vertical: "center" }, numFmt: MONEY, border: v(5) }],
+        [6, num(l.qty) * num(l.pu), { ...vin(14), alignment: { vertical: "center" }, numFmt: MONEY, border: v(6) }],
       ], Math.max(18, hDes, hLoc));
       merge(r, 1, r, 2);
     });
