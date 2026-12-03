@@ -481,7 +481,14 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
   const pageSetup = `paperSize="9" orientation="portrait" scale="60"`;
   const definedNames = `<definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">'Devis'!$A$1:$G$${rows.length}</definedName></definedNames>`;
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const headerFooter = `<headerFooter><oddFooter>&amp;L&amp;"Arial,Italique"&amp;8${esc(COMPANY.nom)} – ${esc(COMPANY.adresse)} – ${esc(COMPANY.tel)}&amp;C&amp;"Arial,Italique"&amp;8${esc(COMPANY.email)}&amp;R&amp;"Arial,Italique"&amp;8Page &amp;P / &amp;N</oddFooter></headerFooter>`;
+  const footerLines = [
+    `${COMPANY.forme}  ${COMPANY.nomCommercial}`,
+    ` ${COMPANY.adresse.replace(",", " -")}`,
+    `Capital ${COMPANY.capital}`,
+    `Siret ${COMPANY.siret}`,
+    `TVA Intra ${COMPANY.tvaIntra}`,
+  ].join("\r\n");
+  const headerFooter = `<headerFooter><oddFooter>&amp;C&amp;K000000${esc(footerLines)}&amp;R&amp;K000000Page &amp;P de &amp;N</oddFooter></headerFooter>`;
   const bin = atob(LOGO_NECENS_B64);
   const logo = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) logo[i] = bin.charCodeAt(i);

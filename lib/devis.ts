@@ -32,6 +32,11 @@ export const COMPANY = {
   email: "fdelaportedesvaux@necens.com",
   tel: "06 75 05 34 17",
   adresse: "2 rue Abel, 75012 Paris",
+  forme: "SARL",
+  nomCommercial: "Necens Plus",
+  capital: "2 000 €",
+  siret: "821 876 927 00020",
+  tvaIntra: "FR15 821 876 927",
 };
 
 export const FOOTER = {
