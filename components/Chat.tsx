@@ -110,15 +110,53 @@ export default function Chat({ catalog }: { catalog: CatalogItem[] }) {
   async function addFiles(files: FileList | null) {
     if (!files || files.length === 0) return;
     const added: { name: string; data: string }[] = [];
-    for (const file of Array.from(files).slice(0, 6 - pending.length)) {
-      if (!file.type.startsWith("image/")) continue;
-      try {
-        added.push({ name: file.name, data: await shrinkImage(file) });
-      } catch {
-        setError(`Fichier illisible : ${file.name}`);
+    let room = 6 - pending.length;
+    for (const file of Array.from(files)) {
+      if (room <= 0) break;
+      if (file.type === "application/pdf") {
+        try {
+          const pages = await pdfPagesToImages(file, room);
+          pages.forEach((data, i) => added.push({ name: `${file.name} — page ${i + 1}`, data }));
+          room -= pages.length;
+        } catch {
+          setError(`PDF illisible : ${file.name}`);
+        }
+      } else if (file.type.startsWith("image/")) {
+        try {
+          added.push({ name: file.name, data: await shrinkImage(file) });
+          room -= 1;
+        } catch {
+          setError(`Fichier illisible : ${file.name}`);
+        }
       }
     }
     setPending((prev) => [...prev, ...added].slice(0, 6));
+  }
+
+  async function pdfPagesToImages(file: File, maxPages: number): Promise<string[]> {
+    const pdfjs = await import("pdfjs-dist");
+    pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+    const buf = await file.arrayBuffer();
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
+    const n = Math.min(doc.numPages, Math.max(1, maxPages));
+    const out: string[] = [];
+    for (let i = 1; i <= n; i++) {
+      const page = await doc.getPage(i);
+      const base = page.getViewport({ scale: 1 });
+      const scale = Math.min(2, 1400 / Math.max(base.width, base.height));
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.floor(viewport.width));
+      canvas.height = Math.max(1, Math.floor(viewport.height));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) continue;
+      ctx.fillStyle = "white";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvas, viewport }).promise;
+      out.push(canvas.toDataURL("image/jpeg", 0.8));
+    }
+    await (doc as unknown as { destroy?: () => Promise<void> }).destroy?.();
+    return out;
   }
 
   function shrinkImage(file: File, max = 1400): Promise<string> {
@@ -243,7 +281,7 @@ export default function Chat({ catalog }: { catalog: CatalogItem[] }) {
         <input
           ref={fileRef}
           type="file"
-          accept="image/*"
+          accept="image/*,application/pdf"
           multiple
           style={{ display: "none" }}
           onChange={(e) => {
@@ -255,7 +293,7 @@ export default function Chat({ catalog }: { catalog: CatalogItem[] }) {
           className="ghost"
           onClick={() => fileRef.current?.click()}
           disabled={busy}
-          title="Joindre des photos ou des plans du chantier"
+          title="Joindre des photos ou des plans (images ou PDF)"
           style={{ fontSize: 18, lineHeight: 1, padding: "0 12px" }}
         >
           📷
@@ -282,8 +320,9 @@ export default function Chat({ catalog }: { catalog: CatalogItem[] }) {
       </div>
       <div className="hint">
         L&apos;assistant connaît votre base tarifaire actuelle (modifiez-la dans l&apos;onglet
-        « Base tarifaire »). Vous pouvez joindre des photos ou des plans (jusqu&apos;à 6 images) :
-        ils sont analysés par un modèle vision. La clé API reste côté serveur.
+        « Base tarifaire »). Vous pouvez joindre des photos ou des plans en PDF — chaque page du
+        PDF devient une image analysée par un modèle vision (6 pièces jointes max). La clé API
+        reste côté serveur.
       </div>
     </div>
   );
