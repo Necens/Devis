@@ -71,6 +71,7 @@ async function writeWithPageSetup(
   pageSetup: string,
   definedNames: string,
   logo: ArrayBuffer | null,
+  headerFooter: string,
 ): Promise<ArrayBuffer> {
   const XLSX = await loadXlsxStyled();
   const buf = XLSX.write(wb, { bookType: "xlsx", type: "array" }) as ArrayBuffer;
@@ -84,6 +85,10 @@ async function writeWithPageSetup(
       if (/<pageMargins[^>]*\/>/.test(xml)) xml = xml.replace(/(<pageMargins[^>]*\/>)/, `$1${tag}`);
       else if (xml.includes("<ignoredErrors")) xml = xml.replace(/<ignoredErrors/, `${tag}<ignoredErrors`);
       else xml = xml.replace("</worksheet>", `${tag}</worksheet>`);
+    }
+    if (headerFooter && !xml.includes("<headerFooter")) {
+      if (/<pageSetup[^>]*\/>/.test(xml)) xml = xml.replace(/(<pageSetup[^>]*\/>)/, `$1${headerFooter}`);
+      else xml = xml.replace(/(<pageMargins[^>]*\/>)/, `$1${headerFooter}`);
     }
     zip.file("xl/worksheets/sheet1.xml", xml);
   }
@@ -475,10 +480,12 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
 
   const pageSetup = `paperSize="9" orientation="portrait" scale="60"`;
   const definedNames = `<definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">'Devis'!$A$1:$G$${rows.length}</definedName></definedNames>`;
+  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const headerFooter = `<headerFooter><oddFooter>&amp;L&amp;"Arial,Italique"&amp;8${esc(COMPANY.nom)} – ${esc(COMPANY.adresse)} – ${esc(COMPANY.tel)}&amp;C&amp;"Arial,Italique"&amp;8${esc(COMPANY.email)}&amp;R&amp;"Arial,Italique"&amp;8Page &amp;P / &amp;N</oddFooter></headerFooter>`;
   const bin = atob(LOGO_NECENS_B64);
   const logo = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) logo[i] = bin.charCodeAt(i);
-  return writeWithPageSetup(wb, pageSetup, definedNames, logo.buffer);
+  return writeWithPageSetup(wb, pageSetup, definedNames, logo.buffer, headerFooter);
 }
 
 export async function exportCatalogToExcel(items: CatalogItem[]): Promise<void> {
