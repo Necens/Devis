@@ -412,6 +412,9 @@ export async function buildDevisXlsx(devis: Devis): Promise<ArrayBuffer> {
     if (bi < blocks.length - 1) spacerRow();
   });
 
+  spacerRow(18);
+  spacerRow(17);
+
   frameRow({ l: true, r: true, t: true }, 21);
   const totals = devisTotals(devis);
   const GREY = "D9D9D9";
