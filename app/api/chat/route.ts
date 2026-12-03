@@ -100,38 +100,52 @@ export async function POST(req: Request) {
 
   const client = new Mistral({ apiKey: process.env.MISTRAL_API_KEY });
 
-  try {
-    const result = await client.chat.complete({
-      model: hasImages ? "pixtral-large-latest" : "mistral-small-latest",
-      messages: [
-        {
-          role: "system",
-          content: buildSystemPrompt(
-            String(body.catalog ?? "").slice(0, 12000),
-            String(body.familles ?? "").slice(0, 8000),
-          ),
-        },
-        ...chatMessages,
-      ],
-    } as never);
+  const models = hasImages
+    ? ["pixtral-12b-2409", "pixtral-large-latest", "mistral-small-latest"]
+    : ["mistral-small-latest"];
 
-    const raw = result.choices?.[0]?.message?.content;
-    const text =
-      typeof raw === "string"
-        ? raw
-        : Array.isArray(raw)
-          ? raw.map((part) => (part && typeof part === "object" && "text" in part ? part.text : "")).join("")
-          : "";
+  let lastError = "Erreur inconnue";
+  for (const model of models) {
+    try {
+      const result = await client.chat.complete({
+        model,
+        messages: [
+          {
+            role: "system",
+            content: buildSystemPrompt(
+              String(body.catalog ?? "").slice(0, 12000),
+              String(body.familles ?? "").slice(0, 8000),
+            ),
+          },
+          ...chatMessages,
+        ],
+      } as never);
 
-    if (!text) {
-      return NextResponse.json({ error: "Réponse vide du modèle." }, { status: 502 });
+      const raw = result.choices?.[0]?.message?.content;
+      const text =
+        typeof raw === "string"
+          ? raw
+          : Array.isArray(raw)
+            ? raw.map((part) => (part && typeof part === "object" && "text" in part ? part.text : "")).join("")
+            : "";
+
+      if (!text) {
+        return NextResponse.json({ error: "Réponse vide du modèle." }, { status: 502 });
+      }
+      return NextResponse.json({ reply: text });
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : "Erreur inconnue";
+      if (!/invalid model|1500|400/i.test(lastError)) {
+        return NextResponse.json(
+          { error: `Appel à l'API Mistral impossible : ${lastError}` },
+          { status: 502 },
+        );
+      }
     }
-    return NextResponse.json({ reply: text });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Erreur inconnue";
-    return NextResponse.json(
-      { error: `Appel à l'API Mistral impossible : ${message}` },
-      { status: 502 },
-    );
   }
+
+  return NextResponse.json(
+    { error: `Aucun modèle vision disponible sur votre compte Mistral. Détail : ${lastError}` },
+    { status: 502 },
+  );
 }
