@@ -135,6 +135,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ reply: text });
     } catch (err) {
       lastError = err instanceof Error ? err.message : "Erreur inconnue";
+      if (/402|2314|subscription|billing/i.test(lastError)) {
+        return NextResponse.json(
+          {
+            error:
+              "Votre compte Mistral n'a pas d'abonnement actif (erreur 402). Allez sur console.mistral.ai → « Facturation » (Billing) : vérifiez votre plan et ajoutez un budget ou une carte, puis réessayez.",
+          },
+          { status: 502 },
+        );
+      }
       if (!/invalid model|1500|400/i.test(lastError)) {
         return NextResponse.json(
           { error: `Appel à l'API Mistral impossible : ${lastError}` },
