@@ -136,7 +136,7 @@ export type Devis = {
   savedAt?: string;
 };
 
-export type ChatMessage = { role: "user" | "assistant"; content: string };
+export type ChatMessage = { role: "user" | "assistant"; content: string; images?: string[] };
 
 export function uid(): string {
   return Math.random().toString(36).slice(2, 10);

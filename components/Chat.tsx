@@ -37,12 +37,14 @@ export default function Chat({ catalog }: { catalog: CatalogItem[] }) {
     },
   ]);
   const [input, setInput] = useState("");
+  const [pending, setPending] = useState<{ name: string; data: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [voiceSupported, setVoiceSupported] = useState(false);
   const [listening, setListening] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const recRef = useRef<SpeechRecognitionLike | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setVoiceSupported(
@@ -58,10 +60,19 @@ export default function Chat({ catalog }: { catalog: CatalogItem[] }) {
 
   async function send() {
     const text = input.trim();
-    if (!text || busy) return;
-    const next = [...messages, { role: "user" as const, content: text }];
+    if ((!text && pending.length === 0) || busy) return;
+    const images = pending.map((p) => p.data);
+    const next = [
+      ...messages,
+      {
+        role: "user" as const,
+        content: text || "Voici des photos / plans du chantier — analyse-les et prépare-moi les postes de devis correspondants.",
+        images,
+      },
+    ];
     setMessages(next);
     setInput("");
+    setPending([]);
     setBusy(true);
     setError(null);
     try {
@@ -69,7 +80,19 @@ export default function Chat({ catalog }: { catalog: CatalogItem[] }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          messages: next.filter((m) => m.role !== "assistant" || m !== next[0]),
+          messages: next
+            .filter((m) => m.role !== "assistant" || m !== next[0])
+            .map((m) =>
+              m.images && m.images.length > 0
+                ? {
+                    role: m.role,
+                    content: [
+                      { type: "text", text: m.content },
+                      ...m.images.map((url) => ({ type: "image_url", imageUrl: url })),
+                    ],
+                  }
+                : { role: m.role, content: m.content },
+            ),
           catalog: catalogText,
           familles: famillesText,
         }),
@@ -82,6 +105,51 @@ export default function Chat({ catalog }: { catalog: CatalogItem[] }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function addFiles(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    const added: { name: string; data: string }[] = [];
+    for (const file of Array.from(files).slice(0, 6 - pending.length)) {
+      if (!file.type.startsWith("image/")) continue;
+      try {
+        added.push({ name: file.name, data: await shrinkImage(file) });
+      } catch {
+        setError(`Fichier illisible : ${file.name}`);
+      }
+    }
+    setPending((prev) => [...prev, ...added].slice(0, 6));
+  }
+
+  function shrinkImage(file: File, max = 1400): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const url = String(reader.result);
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, max / Math.max(img.width, img.height));
+          if (scale >= 1 && file.size < 700_000) {
+            resolve(url);
+            return;
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            resolve(url);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL("image/jpeg", 0.8));
+        };
+        img.onerror = () => resolve(url);
+        img.src = url;
+      };
+      reader.onerror = () => reject(new Error("read"));
+      reader.readAsDataURL(file);
+    });
   }
 
   function toggleMic() {
@@ -130,6 +198,13 @@ export default function Chat({ catalog }: { catalog: CatalogItem[] }) {
       <div className="chat-messages">
         {messages.map((m, i) => (
           <div key={i} className={`chat-bubble ${m.role}`}>
+            {m.images && m.images.length > 0 && (
+              <div className="chat-photos">
+                {m.images.map((src, j) => (
+                  <img key={j} src={src} alt={`Photo ${j + 1}`} />
+                ))}
+              </div>
+            )}
             {m.content}
           </div>
         ))}
@@ -138,6 +213,22 @@ export default function Chat({ catalog }: { catalog: CatalogItem[] }) {
         <div ref={bottomRef} />
       </div>
       <div className="chat-input no-print">
+        {pending.length > 0 && (
+          <div className="chat-attach">
+            {pending.map((p, i) => (
+              <span key={i} className="thumb">
+                <img src={p.data} alt={p.name} title={p.name} />
+                <button
+                  className="rm"
+                  onClick={() => setPending((prev) => prev.filter((_, j) => j !== i))}
+                  title="Retirer"
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
         <textarea
           value={input}
           placeholder="Ex : rénovation complète d'une salle de bain de 5 m², remplacement du carrelage et de la baignoire par une douche…"
@@ -149,6 +240,26 @@ export default function Chat({ catalog }: { catalog: CatalogItem[] }) {
             }
           }}
         />
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          multiple
+          style={{ display: "none" }}
+          onChange={(e) => {
+            void addFiles(e.target.files);
+            e.target.value = "";
+          }}
+        />
+        <button
+          className="ghost"
+          onClick={() => fileRef.current?.click()}
+          disabled={busy}
+          title="Joindre des photos ou des plans du chantier"
+          style={{ fontSize: 18, lineHeight: 1, padding: "0 12px" }}
+        >
+          📷
+        </button>
         {voiceSupported && (
           <button
             className="ghost"
@@ -165,13 +276,14 @@ export default function Chat({ catalog }: { catalog: CatalogItem[] }) {
             {listening ? "⏹" : "🎤"}
           </button>
         )}
-        <button className="primary" onClick={send} disabled={busy || !input.trim()}>
+        <button className="primary" onClick={send} disabled={busy || (!input.trim() && pending.length === 0)}>
           Envoyer
         </button>
       </div>
       <div className="hint">
         L&apos;assistant connaît votre base tarifaire actuelle (modifiez-la dans l&apos;onglet
-        « Base tarifaire »). La clé API reste côté serveur.
+        « Base tarifaire »). Vous pouvez joindre des photos ou des plans (jusqu&apos;à 6 images) :
+        ils sont analysés par un modèle vision. La clé API reste côté serveur.
       </div>
     </div>
   );
